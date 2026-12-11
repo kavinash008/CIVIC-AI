@@ -1,0 +1,10 @@
+{
+  "name": "Remix Civic Action Tamil Nadu",
+  "description": "AI-Powered Civic Action Platform connecting citizens with government action.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
