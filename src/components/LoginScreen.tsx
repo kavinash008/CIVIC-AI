@@ -5,9 +5,7 @@ import {
   authenticateWithDigiLocker,
   sendMobileOtp,
   verifyMobileOtpAndLogin,
-  DIGILOCKER_CITIZEN_PRESETS,
   DIGILOCKER_HELP_GUIDE_TAMIL,
-  DigiLockerPresetCitizen,
 } from "../utils/digilockerService";
 
 interface LoginScreenProps {
@@ -16,154 +14,6 @@ interface LoginScreenProps {
   issues?: CivicIssue[];
   onUpdateUser?: (updatedUser: UserProfile) => void;
 }
-
-interface DepartmentPreset {
-  id: string;
-  name: string;
-  officerName: string;
-  designation: string;
-  department: string;
-  departmentTamil: string;
-  email: string;
-  defaultPassword: string;
-  employeeId: string;
-  role: "official" | "admin";
-  jurisdiction: string;
-  jurisdictionTamil: string;
-  badge: string;
-  icon: string;
-  colorScheme: {
-    bg: string;
-    border: string;
-    text: string;
-    glow: string;
-    pill: string;
-  };
-  avatarUrl: string;
-}
-
-const DEPARTMENT_PRESETS: DepartmentPreset[] = [
-  {
-    id: "roads",
-    name: "Roads & Highways",
-    officerName: "Er. Rajesh Kumar",
-    designation: "Chief Executive Engineer (Highways & Municipal Roads)",
-    department: "Roads & Municipal Engineering",
-    departmentTamil: "நெடுஞ்சாலை & நகராட்சி சாலை பராமரிப்பு துறை",
-    email: "roads.head@tn.gov.in",
-    defaultPassword: "TnRoads@2026",
-    employeeId: "TN-GOV-HWY-1082",
-    role: "official",
-    jurisdiction: "Potholes, Highway repairs, Bituminous overlays, Pedestrian bridges & Road safety",
-    jurisdictionTamil: "சாலை பழுது, பள்ளங்கள், தார் சாலை சீரமைப்பு, மேம்பாலங்கள்",
-    badge: "Road Safety Authority",
-    icon: "engineering",
-    colorScheme: {
-      bg: "bg-amber-500/10",
-      border: "border-amber-500/30",
-      text: "text-amber-400",
-      glow: "shadow-[0_0_15px_rgba(245,158,11,0.2)]",
-      pill: "bg-amber-500 text-black",
-    },
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "water",
-    name: "Water Supply & Sewerage",
-    officerName: "Er. P. Sundar",
-    designation: "Superintending Engineer (Water Supply & Drainage)",
-    department: "Water Supply & Sewerage Board",
-    departmentTamil: "சென்னை பெருநகர குடிநீர் வழங்கல் & கழிவுநீரகற்று வாரியம் (CMWSSB)",
-    email: "water.head@tn.gov.in",
-    defaultPassword: "TnWater@2026",
-    employeeId: "TN-GOV-WTR-2041",
-    role: "official",
-    jurisdiction: "Drinking water contamination, Main pipeline burst, Sewage overflow & Pumping lines",
-    jurisdictionTamil: "குடிநீர் விநியோகம், குழாய் உடைப்பு, கழிவுநீர் அடைப்பு & வெளியேற்றம்",
-    badge: "Metro Water Directorate",
-    icon: "water_drop",
-    colorScheme: {
-      bg: "bg-cyan-500/10",
-      border: "border-cyan-500/30",
-      text: "text-cyan-400",
-      glow: "shadow-[0_0_15px_rgba(6,182,212,0.2)]",
-      pill: "bg-cyan-500 text-black",
-    },
-    avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "power",
-    name: "Electricity (TANGEDCO)",
-    officerName: "Er. R. Swaminathan",
-    designation: "Executive Engineer (TANGEDCO Distribution & Grid)",
-    department: "Electrical Department",
-    departmentTamil: "தமிழ்நாடு மின் உற்பத்தி மற்றும் பகிர்மானக் கழகம் (TANGEDCO)",
-    email: "tangedco.head@tn.gov.in",
-    defaultPassword: "TnPower@2026",
-    employeeId: "TN-GOV-TNEB-3199",
-    role: "official",
-    jurisdiction: "Street lights, Transformer sparks, Fallen power lines & High voltage hazards",
-    jurisdictionTamil: "தெருவிளக்குகள், மின்மாற்றி பழுது, மின் கம்பி விபத்து, மின்தடை",
-    badge: "TANGEDCO Power Grid",
-    icon: "bolt",
-    colorScheme: {
-      bg: "bg-yellow-500/10",
-      border: "border-yellow-500/30",
-      text: "text-yellow-400",
-      glow: "shadow-[0_0_15px_rgba(234,179,8,0.2)]",
-      pill: "bg-yellow-500 text-black",
-    },
-    avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "sanitation",
-    name: "Sanitation & Public Health",
-    officerName: "Dr. S. Meenakshi",
-    designation: "Zonal Health Officer (Public Sanitation & Solid Waste)",
-    department: "Sanitation Department",
-    departmentTamil: "பொது சுகாதாரம் & திடக்கழிவு மேலாண்மைத் துறை",
-    email: "sanitation.head@tn.gov.in",
-    defaultPassword: "TnSanitary@2026",
-    employeeId: "TN-GOV-SNT-4412",
-    role: "official",
-    jurisdiction: "Solid waste, Garbage dump clearance, Storm drain desilting, Anti-mosquito fogging",
-    jurisdictionTamil: "குப்பை மேலாண்மை, திடக்கழிவு அகற்றுதல், மழைநீர் வடிகால் தூய்மை",
-    badge: "Public Health Directorate",
-    icon: "cleaning_services",
-    colorScheme: {
-      bg: "bg-emerald-500/10",
-      border: "border-emerald-500/30",
-      text: "text-emerald-400",
-      glow: "shadow-[0_0_15px_rgba(16,185,129,0.2)]",
-      pill: "bg-emerald-500 text-black",
-    },
-    avatarUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "admin",
-    name: "State Super Admin (CM Cell)",
-    officerName: "Dr. K. Radhakrishnan IAS",
-    designation: "Principal Secretary to Government (State Civic Directorate / CM Cell)",
-    department: "All Departments",
-    departmentTamil: "மாநில தலைமை செயலகம் & முதலமைச்சர் தனிப்பிரிவு (CM Cell)",
-    email: "admin@tn.gov.in",
-    defaultPassword: "TnAdmin@2026",
-    employeeId: "TN-GOV-IAS-0001",
-    role: "admin",
-    jurisdiction: "Statewide cross-department command, Inter-agency coordination & Minister escalations",
-    jurisdictionTamil: "அனைத்து துறைகள் ஒருங்கிணைப்பு & முதலமைச்சர் அளவிலான தீர்வு",
-    badge: "State Civic Directorate",
-    icon: "shield_person",
-    colorScheme: {
-      bg: "bg-blue-500/10",
-      border: "border-blue-500/30",
-      text: "text-blue-400",
-      glow: "shadow-[0_0_15px_rgba(59,130,246,0.2)]",
-      pill: "bg-blue-500 text-white",
-    },
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-  },
-];
 
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginSuccess,
@@ -177,9 +27,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   );
 
   // Department Portal State
-  const [selectedDeptId, setSelectedDeptId] = useState<string>("roads");
-  const [deptEmail, setDeptEmail] = useState<string>("roads.head@tn.gov.in");
-  const [deptPassword, setDeptPassword] = useState<string>("TnRoads@2026");
+  const [deptEmail, setDeptEmail] = useState<string>("");
+  const [deptPassword, setDeptPassword] = useState<string>("");
   const [showDeptPassword, setShowDeptPassword] = useState<boolean>(false);
   const [deptLoginError, setDeptLoginError] = useState<string | null>(null);
   const [isSubmittingDept, setIsSubmittingDept] = useState<boolean>(false);
@@ -187,7 +36,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   // Citizen Authentication State (Mobile OTP & DigiLocker Aadhaar e-KYC)
   const [citizenAuthMode, setCitizenAuthMode] = useState<"mobile_otp" | "digilocker">("mobile_otp");
   const [citizenStep, setCitizenStep] = useState<"mobile" | "otp">("mobile");
-  const [citizenMobile, setCitizenMobile] = useState("9840122334");
+  const [citizenMobile, setCitizenMobile] = useState("");
   const [citizenNameInput, setCitizenNameInput] = useState("");
   const [citizenOtp, setCitizenOtp] = useState<string[]>(["", "", "", "", "", ""]);
   const [otpSending, setOtpSending] = useState(false);
@@ -195,12 +44,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [otpCountdown, setOtpCountdown] = useState(45);
   const [otpSentMessage, setOtpSentMessage] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
-  const [otpDemoCode, setOtpDemoCode] = useState<string | null>("482910");
 
   // DigiLocker State
   const [showDigiLockerConsentModal, setShowDigiLockerConsentModal] = useState(false);
   const [showDigiLockerHelpModal, setShowDigiLockerHelpModal] = useState(false);
-  const [selectedDigiLockerPresetId, setSelectedDigiLockerPresetId] = useState("anitha");
+  const [selectedDigiLockerPresetId] = useState("");
   const [customAadhaarInput, setCustomAadhaarInput] = useState("");
   const [isDigiLockerAuthenticating, setIsDigiLockerAuthenticating] = useState(false);
   const [digiLockerError, setDigiLockerError] = useState<string | null>(null);
@@ -222,15 +70,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     return () => clearInterval(timer);
   }, [citizenStep, otpCountdown]);
 
-  const selectedDeptPreset = DEPARTMENT_PRESETS.find((d) => d.id === selectedDeptId) || DEPARTMENT_PRESETS[0];
-
-  const handleSelectDepartment = (preset: DepartmentPreset) => {
-    setSelectedDeptId(preset.id);
-    setDeptEmail(preset.email);
-    setDeptPassword(preset.defaultPassword);
-    setDeptLoginError(null);
-  };
-
   const handleDepartmentLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmittingDept(true);
@@ -243,7 +82,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         body: JSON.stringify({
           email: deptEmail.trim(),
           password: deptPassword,
-          department: selectedDeptPreset.department,
         }),
       });
 
@@ -251,68 +89,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (data.success && data.user) {
         onLoginSuccess(data.user);
       } else {
-        setDeptLoginError(data.error || "Authentication failed. Check credentials.");
+        setDeptLoginError(data.error || "Authentication service not connected.");
       }
-    } catch (err: any) {
-      setDeptLoginError("Network connection error. Please try again.");
-    } finally {
-      setIsSubmittingDept(false);
-    }
-  };
-
-  const handleQuickPresetLogin = async (preset: DepartmentPreset) => {
-    handleSelectDepartment(preset);
-    setIsSubmittingDept(true);
-    setDeptLoginError(null);
-
-    try {
-      const res = await fetch("/api/auth/department-login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: preset.email,
-          password: preset.defaultPassword,
-          department: preset.department,
-        }),
-      });
-
-      const data = await res.json();
-      if (data.success && data.user) {
-        onLoginSuccess(data.user);
-      } else {
-        // Fallback to local preset if server call fails
-        onLoginSuccess({
-          name: preset.officerName,
-          email: preset.email,
-          mobile: "+91 94440 12345",
-          avatarUrl: preset.avatarUrl,
-          role: preset.role,
-          isLoggedIn: true,
-          department: preset.department,
-          departmentTamil: preset.departmentTamil,
-          designation: preset.designation,
-          employeeId: preset.employeeId,
-          jurisdiction: preset.jurisdiction,
-          badge: preset.badge,
-          district: "Chennai Corporation",
-        });
-      }
-    } catch (err) {
-      onLoginSuccess({
-        name: preset.officerName,
-        email: preset.email,
-        mobile: "+91 94440 12345",
-        avatarUrl: preset.avatarUrl,
-        role: preset.role,
-        isLoggedIn: true,
-        department: preset.department,
-        departmentTamil: preset.departmentTamil,
-        designation: preset.designation,
-        employeeId: preset.employeeId,
-        jurisdiction: preset.jurisdiction,
-        badge: preset.badge,
-        district: "Chennai Corporation",
-      });
+    } catch {
+      setDeptLoginError("Authentication service not connected. Check backend availability.");
     } finally {
       setIsSubmittingDept(false);
     }
@@ -334,19 +114,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       const res = await sendMobileOtp(cleanNumber);
       if (res.success) {
         setOtpSentMessage(res.message || `OTP sent to +91 ${cleanNumber.slice(-10)}`);
-        setOtpDemoCode(res.demoOtp || "482910");
         setCitizenStep("otp");
         setOtpCountdown(45);
-        // Pre-focus first input
         setTimeout(() => {
           const firstInput = document.getElementById("citizen-otp-0");
           firstInput?.focus();
         }, 150);
       } else {
-        setOtpError(res.error || "OTP அனுப்புவதில் சிக்கல் ஏற்பட்டது.");
+        setOtpError(res.error || "OTP SMS service not connected.");
       }
-    } catch (err: any) {
-      setOtpError("Network error. Please try again.");
+    } catch {
+      setOtpError("Authentication service not connected.");
     } finally {
       setOtpSending(false);
     }
@@ -373,20 +151,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       if (res.success && res.user) {
         onLoginSuccess(res.user);
       } else {
-        setOtpError(res.error || "தவறான OTP குறியீடு. மீண்டும் முயற்சிக்கவும்.");
+        setOtpError(res.error || "OTP verification service not connected.");
       }
-    } catch (err: any) {
-      setOtpError("சரிபார்ப்பில் பிழை ஏற்பட்டது. மீண்டும் முயற்சிக்கவும்.");
+    } catch {
+      setOtpError("Authentication service not connected.");
     } finally {
       setOtpVerifying(false);
-    }
-  };
-
-  // Auto-fill demo OTP code for instant testing
-  const handleAutoFillDemoOtp = () => {
-    if (otpDemoCode && otpDemoCode.length === 6) {
-      setCitizenOtp(otpDemoCode.split(""));
-      setOtpError(null);
     }
   };
 
@@ -601,104 +371,31 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 gap-2.5">
-                  {DEPARTMENT_PRESETS.map((preset) => {
-                    const isSelected = selectedDeptId === preset.id;
-                    const deptIssuesCount = preset.department === "All Departments"
-                      ? issues.filter((i) => i.status !== "Closed").length
-                      : issues.filter((i) => i.department.toLowerCase() === preset.department.toLowerCase() && i.status !== "Closed").length;
-
-                    return (
-                      <div
-                        key={preset.id}
-                        onClick={() => handleSelectDepartment(preset)}
-                        className={`p-3.5 rounded-2xl border transition-all cursor-pointer relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
-                          isSelected
-                            ? `${preset.colorScheme.bg} border-orange-500 ${preset.colorScheme.glow}`
-                            : "bg-slate-900/80 border-white/10 hover:border-white/20 hover:bg-slate-900"
-                        }`}
-                      >
-                        {isSelected && (
-                          <div className="absolute top-0 left-0 bottom-0 w-1.5 bg-orange-500"></div>
-                        )}
-
-                        <div className="flex items-start sm:items-center gap-3 pl-1">
-                          <img
-                            src={preset.avatarUrl}
-                            alt={preset.officerName}
-                            className="w-12 h-12 rounded-xl object-cover border border-white/20 shrink-0 shadow"
-                          />
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-black uppercase tracking-wider text-white">
-                                {preset.name}
-                              </span>
-                              <span className={`text-[9px] font-extrabold uppercase px-2 py-0.2 rounded-full border border-white/20 ${preset.colorScheme.text}`}>
-                                {preset.employeeId}
-                              </span>
-                            </div>
-
-                            <div className="text-xs font-bold text-white/90 mt-0.5">
-                              {preset.officerName}
-                            </div>
-                            <div className="text-[10px] text-white/50 leading-tight">
-                              {preset.departmentTamil}
-                            </div>
-                            <div className="text-[10px] text-orange-400/80 font-medium mt-1">
-                              🎯 அதிகார வரம்பு: {preset.jurisdictionTamil}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex sm:flex-col items-center sm:items-end justify-between w-full sm:w-auto gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-white/10">
-                          <span className="bg-white/10 text-white font-mono text-[10px] px-2 py-0.5 rounded">
-                            {deptIssuesCount} Active Tickets
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleQuickPresetLogin(preset);
-                            }}
-                            className="bg-orange-500/20 hover:bg-orange-500 text-orange-300 hover:text-black border border-orange-500/40 text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded-xl transition-all cursor-pointer flex items-center gap-1 shadow-sm"
-                            title={`Instant 1-Click Login as ${preset.officerName}`}
-                          >
-                            <span className="material-symbols-outlined text-xs">bolt</span>
-                            Quick 1-Click Login
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="glass-card border border-white/10 rounded-2xl p-6 text-center space-y-2">
+                  <span className="material-symbols-outlined text-3xl text-amber-400">lock</span>
+                  <h4 className="text-sm font-black text-white">Department Directory Not Connected</h4>
+                  <p className="text-xs text-white/60 leading-relaxed">
+                    Official government officer accounts require an authorized identity provider. Demo officer presets have been removed.
+                  </p>
                 </div>
               </div>
 
-              {/* Right Column: Password Authentication Form for the Selected Department */}
+              {/* Right Column: Password Authentication Form */}
               <div className="lg:col-span-5">
                 <div className="glass-card border border-white/15 rounded-3xl p-6 relative overflow-hidden shadow-2xl">
-                  {/* Top Accent Strip */}
                   <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-500 via-amber-400 to-orange-500"></div>
 
                   <div className="flex items-center gap-3 mb-4 pb-3 border-b border-white/10">
                     <div className="w-12 h-12 rounded-2xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center text-orange-400 shrink-0">
-                      <span className="material-symbols-outlined text-2xl">{selectedDeptPreset.icon}</span>
+                      <span className="material-symbols-outlined text-2xl">shield_person</span>
                     </div>
                     <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[9px] font-black uppercase text-orange-400 tracking-widest">
-                          Official Authority Clearance
-                        </span>
-                        <span className="bg-emerald-500/20 text-emerald-300 text-[9px] font-bold px-1.5 py-0.2 rounded">
-                          SSL 256-Bit
-                        </span>
-                      </div>
+                      <span className="text-[9px] font-black uppercase text-orange-400 tracking-widest">
+                        Department Authority Portal
+                      </span>
                       <h3 className="text-sm font-black text-white uppercase tracking-wider">
-                        {selectedDeptPreset.department}
+                        Authentication Service Not Connected
                       </h3>
-                      <p className="text-[11px] text-white/60">
-                        Higher Authority: <strong className="text-white">{selectedDeptPreset.officerName}</strong>
-                      </p>
                     </div>
                   </div>
 
@@ -712,7 +409,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   )}
 
                   <form onSubmit={handleDepartmentLoginSubmit} className="space-y-4">
-                    {/* Official Email / Employee ID */}
                     <div>
                       <label className="block text-[10px] font-bold text-white/60 uppercase tracking-widest mb-1.5">
                         Official Officer Email / Employee ID
@@ -725,26 +421,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           type="text"
                           value={deptEmail}
                           onChange={(e) => setDeptEmail(e.target.value)}
-                          placeholder="e.g. roads.head@tn.gov.in"
+                          placeholder="Enter official email or ID"
                           className="glass-input w-full pl-11 pr-4 py-3 rounded-xl text-xs font-semibold text-white transition-all outline-none border border-white/10 focus:border-orange-500"
                           required
                         />
                       </div>
-                      <span className="text-[10px] text-white/40 mt-1 block">
-                        Employee ID: <strong className="text-white/70 font-mono">{selectedDeptPreset.employeeId}</strong>
-                      </span>
                     </div>
 
-                    {/* Department Password */}
                     <div>
-                      <div className="flex justify-between items-center mb-1.5">
-                        <label className="block text-[10px] font-bold text-white/60 uppercase tracking-widest">
-                          Departmental Security Password (கடவுச்சொல்)
-                        </label>
-                        <span className="text-[10px] font-mono text-amber-400 font-bold bg-amber-500/10 px-2 py-0.5 rounded">
-                          Default: {selectedDeptPreset.defaultPassword}
-                        </span>
-                      </div>
+                      <label className="block text-[10px] font-bold text-white/60 uppercase tracking-widest mb-1.5">
+                        Departmental Security Password (கடவுச்சொல்)
+                      </label>
                       <div className="relative">
                         <span className="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-white/40 text-lg">
                           key
@@ -753,7 +440,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                           type={showDeptPassword ? "text" : "password"}
                           value={deptPassword}
                           onChange={(e) => setDeptPassword(e.target.value)}
-                          placeholder="Enter department officer password"
+                          placeholder="Enter password"
                           className="glass-input w-full pl-11 pr-11 py-3 rounded-xl text-xs font-semibold text-white transition-all outline-none border border-white/10 focus:border-orange-500 font-mono"
                           required
                         />
@@ -769,73 +456,15 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       </div>
                     </div>
 
-                    {/* Security Notice Box */}
-                    <div className="bg-black/40 border border-white/10 rounded-xl p-3 text-[11px] text-white/70 space-y-1">
-                      <div className="flex items-center gap-1.5 text-orange-400 font-bold">
-                        <span className="material-symbols-outlined text-sm">gavel</span>
-                        <span>அதிகார வரம்பு விதிமுறை (Jurisdiction Protocol):</span>
-                      </div>
-                      <p className="text-[10px] leading-relaxed">
-                        இந்த லாகின் மூலம் நீங்கள் <strong>'{selectedDeptPreset.department}'</strong> குறைபாடுகளை மட்டுமே தீர்க்க முடியும். பிற துறைகளின் (Roads, Water, TANGEDCO, Sanitation) கோப்புகளை கையாள அனுமதியில்லை.
-                      </p>
-                    </div>
-
-                    {/* Submit Button */}
                     <button
                       type="submit"
                       disabled={isSubmittingDept}
                       className="w-full bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-black font-black text-xs uppercase tracking-widest py-3.5 rounded-xl shadow-[0_0_20px_rgba(249,115,22,0.4)] transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
                     >
                       <span className="material-symbols-outlined text-base">login</span>
-                      {isSubmittingDept
-                        ? "Verifying Authority Clearance..."
-                        : `Sign In as Head of ${selectedDeptPreset.name}`}
+                      {isSubmittingDept ? "Checking Authority Service..." : "Sign In"}
                     </button>
                   </form>
-
-                  {/* 1-Click Fast Switch Section */}
-                  <div className="mt-5 pt-4 border-t border-white/10">
-                    <span className="text-[9px] font-black uppercase text-white/40 tracking-widest block text-center mb-2">
-                      Instant 1-Click Persona Access (No typing needed)
-                    </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleQuickPresetLogin(DEPARTMENT_PRESETS[0])}
-                        className="bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 text-[10px] font-black uppercase py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <span className="material-symbols-outlined text-xs">engineering</span>
-                        Roads Head
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleQuickPresetLogin(DEPARTMENT_PRESETS[1])}
-                        className="bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-[10px] font-black uppercase py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <span className="material-symbols-outlined text-xs">water_drop</span>
-                        Water Head
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleQuickPresetLogin(DEPARTMENT_PRESETS[2])}
-                        className="bg-yellow-500/10 hover:bg-yellow-500/20 border border-yellow-500/30 text-yellow-300 text-[10px] font-black uppercase py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <span className="material-symbols-outlined text-xs">bolt</span>
-                        TANGEDCO Head
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => handleQuickPresetLogin(DEPARTMENT_PRESETS[3])}
-                        className="bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase py-2 px-2.5 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                      >
-                        <span className="material-symbols-outlined text-xs">cleaning_services</span>
-                        Sanitation Head
-                      </button>
-                    </div>
-                  </div>
                 </div>
               </div>
             </div>
@@ -1027,22 +656,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                               (மாற்ற / Edit)
                             </button>
                           </div>
-
-                          {/* Quick Auto-Fill Demo OTP Pill */}
-                          {otpDemoCode && (
-                            <div className="pt-2">
-                              <button
-                                type="button"
-                                onClick={handleAutoFillDemoOtp}
-                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-mono font-bold hover:bg-emerald-500/30 transition-all cursor-pointer shadow-sm"
-                                title="Click to auto-fill demo OTP code"
-                              >
-                                <span className="material-symbols-outlined text-xs">bolt</span>
-                                <span>டெமோ OTP குறியீடு: <strong>{otpDemoCode}</strong></span>
-                                <span className="underline ml-1 font-sans text-[10px]">(தானாக நிரப்ப)</span>
-                              </button>
-                            </div>
-                          )}
                         </div>
 
                         {/* 6 OTP Input Boxes */}
@@ -1186,45 +799,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                         </span>
                       </div>
 
-                      <div className="space-y-2">
-                        {DIGILOCKER_CITIZEN_PRESETS.map((preset) => (
-                          <div
-                            key={preset.id}
-                            onClick={() => handleDigiLockerLogin(preset.id)}
-                            className="p-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-blue-400/50 transition-all cursor-pointer flex items-center justify-between gap-3 group"
-                          >
-                            <div className="flex items-center gap-3">
-                              <img
-                                src={preset.avatarUrl}
-                                alt={preset.name}
-                                className="w-10 h-10 rounded-full object-cover border border-white/20 shrink-0"
-                              />
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <span className="text-xs font-black text-white group-hover:text-orange-400 transition-colors">
-                                    {preset.nameTamil} ({preset.name})
-                                  </span>
-                                  <span className="bg-emerald-500/20 text-emerald-300 text-[9px] font-mono px-1.5 py-0.2 rounded border border-emerald-500/30">
-                                    UIDAI ✓
-                                  </span>
-                                </div>
-                                <div className="text-[10px] text-white/60 flex items-center gap-2 mt-0.5">
-                                  <span>ஆதார்: <strong className="font-mono text-white/80">{preset.aadhaarMasked}</strong></span>
-                                  <span>•</span>
-                                  <span>{preset.district}</span>
-                                </div>
-                              </div>
-                            </div>
-
-                            <button
-                              type="button"
-                              className="bg-blue-500/20 group-hover:bg-blue-600 text-blue-300 group-hover:text-white border border-blue-400/40 text-[10px] font-black uppercase px-3 py-1.5 rounded-lg transition-all shrink-0 flex items-center gap-1"
-                            >
-                              <span>இணைக்க</span>
-                              <span className="material-symbols-outlined text-xs">arrow_forward</span>
-                            </button>
-                          </div>
-                        ))}
+                      <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs text-white/60 text-center">
+                        DigiLocker Aadhaar e-KYC service is not connected in this build.
                       </div>
                     </div>
                   </div>
@@ -1409,52 +985,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </div>
 
             {/* Select Citizen Account to Authorize */}
-            <div className="space-y-2 pt-1">
-              <span className="text-[10px] font-bold text-white/70 uppercase tracking-wider block">
-                உள்நுழைய வேண்டிய கணக்கை தேர்ந்தெடுக்கவும் (Select Citizen Account):
-              </span>
-
-              <div className="grid grid-cols-1 gap-2">
-                {DIGILOCKER_CITIZEN_PRESETS.map((preset) => (
-                  <label
-                    key={preset.id}
-                    className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-3 transition-all ${
-                      selectedDigiLockerPresetId === preset.id
-                        ? "bg-blue-600/20 border-blue-400 shadow-[0_0_12px_rgba(59,130,246,0.2)]"
-                        : "bg-white/5 border-white/10 hover:bg-white/10"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        type="radio"
-                        name="digilocker_preset"
-                        checked={selectedDigiLockerPresetId === preset.id}
-                        onChange={() => setSelectedDigiLockerPresetId(preset.id)}
-                        className="accent-blue-500 w-4 h-4 cursor-pointer"
-                      />
-                      <img
-                        src={preset.avatarUrl}
-                        alt={preset.name}
-                        className="w-8 h-8 rounded-full object-cover border border-white/20 shrink-0"
-                      />
-                      <div>
-                        <div className="text-xs font-black text-white">
-                          {preset.nameTamil} ({preset.name})
-                        </div>
-                        <div className="text-[10px] text-white/60 flex items-center gap-2">
-                          <span className="font-mono text-orange-300">{preset.aadhaarMasked}</span>
-                          <span>•</span>
-                          <span>{preset.district}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <span className="text-[9px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 px-1.5 py-0.5 rounded">
-                      சரிபார்க்கப்பட்டது
-                    </span>
-                  </label>
-                ))}
-              </div>
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+              DigiLocker OAuth credentials are not configured. Authentication service is unavailable.
             </div>
 
             {/* Optional Custom Aadhaar Number */}

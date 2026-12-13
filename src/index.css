@@ -1,19 +1,29 @@
 @import "tailwindcss";
 
+@layer base {
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  body[data-keyboard-open="true"] .hide-on-keyboard {
+    display: none !important;
+  }
+}
+
 @layer utilities {
-  /* High-end Obsidian Civic Glass */
+  /* High-end Obsidian Civic Glass (lightened backdrop blur for smooth mobile WebView scrolling) */
   .glass-panel {
-    background: rgba(13, 17, 27, 0.75);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: rgba(13, 17, 27, 0.82);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.7);
   }
 
   .glass-card {
-    background: linear-gradient(145deg, rgba(19, 26, 42, 0.7) 0%, rgba(10, 14, 23, 0.85) 100%);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: linear-gradient(145deg, rgba(19, 26, 42, 0.78) 0%, rgba(10, 14, 23, 0.9) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border: 1px solid rgba(255, 255, 255, 0.08);
     box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.65);
   }

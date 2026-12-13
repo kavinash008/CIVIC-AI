@@ -458,7 +458,7 @@ export const LiveMapScreen: React.FC<LiveMapScreenProps> = ({
         {/* Interactive Google Map Canvas */}
         <div className="lg:col-span-8 relative w-full h-[460px] sm:h-[580px] rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-[#080d1a]">
           <GoogleMap
-            mapId="DEMO_MAP_ID"
+            mapId={import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || undefined}
             internalUsageAttributionIds={["gmp_mcp_codeassist_v1_aistudio"]}
             defaultCenter={DEFAULT_CENTER}
             defaultZoom={12}

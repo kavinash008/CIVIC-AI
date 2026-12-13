@@ -1,6 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {ErrorBoundary} from './components/ErrorBoundary.tsx';
 import './index.css';
 
 // Tier 1 Google Maps Platform quota & auth failure listener
@@ -19,7 +20,12 @@ console.error = (...args: unknown[]) => {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary
+      fallbackTitle="CIVIC AI Encountered a Display Error"
+      fallbackMessage="Something went wrong while rendering the application. Your locally saved data is safe. Tap Retry to reload."
+    >
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );
 

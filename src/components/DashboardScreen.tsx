@@ -24,13 +24,12 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
   onSelectIssue,
   onNavigate,
   user = {
-    name: "Michael Chen",
-    email: "michael.c@example.com",
-    mobile: "+1 (555) 234-5678",
-    avatarUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuBVpPwVPV6fl-R7ZdKSNTlJrhmXqkdhl7-na-GrzyzOY5_1FN_tX206sEf3_6FWgzOu-gg9mqSALJ0zQrqeGnQFpawDbXcuM3c4m3Bo3YM8QILc4eYUFpcIHlbLna1jVTj8zFdVYy7FbuMrdVL27x1MYDbX-loE1y_VYsCiQz2tq5HchLY2ZNt05TdfiVRXy9kiNoEXb6y2Og5vakUcCXIgvOgzj1Q93cvZP4S_WVT6aC_i6ZbheRy6",
+    name: "Citizen User",
+    email: "",
+    mobile: "",
+    avatarUrl: "",
     role: "citizen",
-    isLoggedIn: true,
+    isLoggedIn: false,
   },
   onOpenWhatsAppAi,
   onArchiveIssue,
@@ -346,7 +345,7 @@ export const DashboardScreen: React.FC<DashboardScreenProps> = ({
 
         {/* Citizen Re-verification Banner Prompt */}
         {awaitingVerificationCount > 0 && (
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/80 to-teal-950/80 border-2 border-emerald-500/50 shadow-[0_0_24px_rgba(16,185,129,0.25)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-pulse">
+          <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/80 to-teal-950/80 border-2 border-emerald-500/50 shadow-[0_0_24px_rgba(16,185,129,0.25)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-start gap-3">
               <span className="material-symbols-outlined text-emerald-400 text-2xl shrink-0 mt-0.5">
                 rate_review

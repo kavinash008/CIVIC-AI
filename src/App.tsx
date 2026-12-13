@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { Suspense, lazy, useEffect, useState } from "react";
 import { APIProvider } from "@vis.gl/react-google-maps";
 import { Header } from "./components/Header";
 import { BottomNav } from "./components/BottomNav";
@@ -6,25 +6,54 @@ import { HomeScreen } from "./components/HomeScreen";
 import { ReportScreen } from "./components/ReportScreen";
 import { AnalysisScreen } from "./components/AnalysisScreen";
 import { DashboardScreen } from "./components/DashboardScreen";
-import { LiveMapScreen } from "./components/LiveMapScreen";
 import { LoginScreen } from "./components/LoginScreen";
-import { AdminScreen } from "./components/AdminScreen";
 import { ComplaintTrackingModal } from "./components/ComplaintTrackingModal";
-import { PublicTransparencyDashboard } from "./components/PublicTransparencyDashboard";
-import { DemoSimulationPanel } from "./components/DemoSimulationPanel";
 import { ActionProofModal } from "./components/ActionProofModal";
-import { WhatsAppAiAssistantModal } from "./components/WhatsAppAiAssistantModal";
+
+const LiveMapScreen = lazy(() =>
+  import("./components/LiveMapScreen").then((m) => ({ default: m.LiveMapScreen }))
+);
+const AdminScreen = lazy(() =>
+  import("./components/AdminScreen").then((m) => ({ default: m.AdminScreen }))
+);
+const PublicTransparencyDashboard = lazy(() =>
+  import("./components/PublicTransparencyDashboard").then((m) => ({
+    default: m.PublicTransparencyDashboard,
+  }))
+);
+const WhatsAppAiAssistantModal = lazy(() =>
+  import("./components/WhatsAppAiAssistantModal").then((m) => ({
+    default: m.WhatsAppAiAssistantModal,
+  }))
+);
 import { AIAnalysisResult, CivicIssue, NavigationTab, UserProfile, NotificationItem } from "./types";
+import { ConnectionStatusBanner } from "./components/ConnectionStatusBanner";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { isAuthorizedCommandCenterUser } from "./utils/adminAuthGuard";
 import {
-  syncAllQueuedReports,
-  saveReportToQueue,
-  QueuedReport,
-} from "./utils/offlineQueue";
+  civicOfflineService,
+  LOCAL_SAVE_CONFIRMATION_MESSAGE,
+  mapComplaintRecordToCivicIssue,
+} from "./services/civicOfflineService";
+import {
+  isBackendServerConfigured,
+  networkService,
+  NetworkSnapshot,
+} from "./services/networkService";
+import { initializeNativePlatform } from "./services/nativePlatformService";
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<NavigationTab>("home");
+
+  const handleNavigate = (tab: NavigationTab) => {
+    if (tab === "admin" && !isAuthorizedCommandCenterUser(user)) {
+      setCurrentTab("login");
+      return;
+    }
+    setCurrentTab(tab);
+  };
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
   const [preselectedReportLocation, setPreselectedReportLocation] = useState<{
     lat: number;
@@ -32,6 +61,10 @@ export default function App() {
     locationName: string;
   } | null>(null);
   const [issues, setIssues] = useState<CivicIssue[]>([]);
+  const [networkState, setNetworkState] = useState<NetworkSnapshot>(networkService.getSnapshot());
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0);
+  const [isPersistentStorage, setIsPersistentStorage] = useState<boolean>(true);
+  const [localSaveError, setLocalSaveError] = useState<boolean>(false);
   const [selectedModalIssue, setSelectedModalIssue] = useState<CivicIssue | null>(null);
   const [selectedProofIssue, setSelectedProofIssue] = useState<CivicIssue | null>(null);
   const [isWhatsAppModalOpen, setIsWhatsAppModalOpen] = useState(false);
@@ -41,26 +74,7 @@ export default function App() {
     phone: string;
   } | null>(null);
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([
-    {
-      id: "n1",
-      title: "🚨 SLA BREACHED",
-      message: "Water Main Ticket #CIV-2026-000184 breached SLA. Auto-escalated to Executive Engineer.",
-      timestamp: Date.now() - 3600000,
-      read: false,
-      type: "escalation",
-      ticketId: "CIV-2026-000184",
-    },
-    {
-      id: "n2",
-      title: "📸 PROOF UPLOADED",
-      message: "Resolution proof photos uploaded for Pothole #CIV-2026-000185. Verification required.",
-      timestamp: Date.now() - 7200000,
-      read: false,
-      type: "action_proof",
-      ticketId: "CIV-2026-000185",
-    },
-  ]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
 
   const [lastAnalysis, setLastAnalysis] = useState<AIAnalysisResult | null>(null);
   const [lastFormData, setLastFormData] = useState<{
@@ -76,21 +90,38 @@ export default function App() {
   } | null>(null);
 
   const [user, setUser] = useState<UserProfile>({
-    name: "Michael Chen",
-    email: "michael.c@tn.gov.in",
-    mobile: "+91 9876543210",
-    avatarUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuBVpPwVPV6fl-R7ZdKSNTlJrhmXqkdhl7-na-GrzyzOY5_1FN_tX206sEf3_6FWgzOu-gg9mqSALJ0zQrqeGnQFpawDbXcuM3c4m3Bo3YM8QILc4eYUFpcIHlbLna1jVTj8zFdVYy7FbuMrdVL27x1MYDbX-loE1y_VYsCiQz2tq5HchLY2ZNt05TdfiVRXy9kiNoEXb6y2Og5vakUcCXIgvOgzj1Q93cvZP4S_WVT6aC_i6ZbheRy6",
+    name: "Citizen User",
+    email: "",
+    mobile: "",
+    avatarUrl: "",
     role: "citizen",
-    isLoggedIn: true,
-    district: "Chennai Corporation",
-    address: "Anna Nagar, Ward 102",
-    pincode: "600040",
-    bio: "Civic advocate active in Tamil Nadu urban infrastructure & public hygiene monitoring.",
+    isLoggedIn: false,
+    district: "",
+    address: "",
+    pincode: "",
+    bio: "",
   });
 
-  // Fetch civic issues from backend API with periodic live polling
+  const refreshLocalIssues = async () => {
+    try {
+      const localRecords = await civicOfflineService.listLocalComplaints();
+      const mappedLocal = localRecords.map(mapComplaintRecordToCivicIssue);
+      const count = await civicOfflineService.countPendingSync();
+      setPendingSyncCount(count);
+      setIssues(mappedLocal);
+      setLocalSaveError(false);
+    } catch (err) {
+      console.error("Failed to load local SQLite complaints:", err);
+      setLocalSaveError(true);
+    }
+  };
+
+  // Fetch civic issues from backend API ONLY when a verified backend server is configured
   const fetchIssues = () => {
+    if (!isBackendServerConfigured()) {
+      void refreshLocalIssues();
+      return;
+    }
     fetch("/api/issues")
       .then((res) => res.json())
       .then((data) => {
@@ -102,50 +133,83 @@ export default function App() {
   };
 
   useEffect(() => {
-    fetchIssues();
-    const pollInterval = setInterval(fetchIssues, 4000);
-    return () => clearInterval(pollInterval);
+    let unsubDb: (() => void) | undefined;
+    let unsubNet: (() => void) | undefined;
+
+    (async () => {
+      try {
+        const initInfo = await civicOfflineService.initialize();
+        setIsPersistentStorage(initInfo.isPersistent);
+        await refreshLocalIssues();
+        unsubDb = civicOfflineService.subscribe(() => {
+          void refreshLocalIssues();
+        });
+      } catch (err) {
+        console.error("Database initialization failed:", err);
+        setLocalSaveError(true);
+      }
+
+      await networkService.initialize();
+      unsubNet = networkService.subscribe((snapshot) => {
+        setNetworkState(snapshot);
+      });
+    })();
+
+    if (isBackendServerConfigured()) {
+      fetchIssues();
+      const pollInterval = setInterval(fetchIssues, 4000);
+      return () => {
+        clearInterval(pollInterval);
+        unsubDb?.();
+        unsubNet?.();
+      };
+    }
+
+    return () => {
+      unsubDb?.();
+      unsubNet?.();
+    };
   }, []);
+
+  // Listen for Android hardware back button & foreground lifecycle
+  useEffect(() => {
+    let cleanupNative: (() => void) | undefined;
+    void initializeNativePlatform({
+      onBackButton: () => {
+        if (isWhatsAppModalOpen) {
+          setIsWhatsAppModalOpen(false);
+          return true;
+        }
+        if (selectedProofIssue) {
+          setSelectedProofIssue(null);
+          return true;
+        }
+        if (selectedModalIssue) {
+          setSelectedModalIssue(null);
+          return true;
+        }
+        if (currentTab !== "home") {
+          setCurrentTab("home");
+          return true;
+        }
+        return false;
+      },
+      onForeground: () => {
+        void refreshLocalIssues();
+      },
+    }).then((fn) => {
+      cleanupNative = fn;
+    });
+    return () => {
+      cleanupNative?.();
+    };
+  }, [currentTab, isWhatsAppModalOpen, selectedModalIssue, selectedProofIssue]);
 
   // Listen for Google Maps Platform Demo Key quota exhaustion events
   useEffect(() => {
     const handleQuotaExceeded = () => setMapsQuotaExceeded(true);
     window.addEventListener("gmp-quota-exceeded", handleQuotaExceeded);
     return () => window.removeEventListener("gmp-quota-exceeded", handleQuotaExceeded);
-  }, []);
-
-  // Automatic Background Sync for Offline Reports when internet is available
-  useEffect(() => {
-    const handleAutoSync = async () => {
-      if (!navigator.onLine) return;
-      try {
-        const result = await syncAllQueuedReports();
-        if (result.successful.length > 0) {
-          fetchIssues();
-          setNotifications((prev) => [
-            {
-              id: `offline-synced-${Date.now()}`,
-              title: "🚀 OFFLINE QUEUE AUTO-SYNCED",
-              message: `Successfully synchronized ${result.successful.length} complaint(s) from local queue to Tamil Nadu Government Central Server.`,
-              timestamp: Date.now(),
-              read: false,
-              type: "info",
-              ticketId: result.successful[0]?.ticketId || result.successful[0]?.id,
-            },
-            ...prev,
-          ]);
-        }
-      } catch (err) {
-        console.warn("Auto sync failed:", err);
-      }
-    };
-
-    window.addEventListener("online", handleAutoSync);
-    // Trigger on startup if online
-    if (navigator.onLine) {
-      handleAutoSync();
-    }
-    return () => window.removeEventListener("online", handleAutoSync);
   }, []);
 
   // Real-time SLA notification trigger: checks if issue status is not 'Resolved'/'Closed'
@@ -218,125 +282,73 @@ export default function App() {
     setCurrentTab("analysis");
   };
 
-  // Submit confirmed complaint to backend (or offline queue if disconnected)
+  // Submit confirmed complaint to local SQLite (and backend only when configured)
   const handleSubmitComplaint = async () => {
     if (!lastAnalysis || !lastFormData) return;
 
-    // If offline, save directly to offline localStorage queue
-    if (!navigator.onLine) {
-      const queuedReport = saveReportToQueue(lastFormData, lastAnalysis, user.name);
-      setNotifications((prev) => [
-        {
-          id: `offline-saved-${Date.now()}`,
-          title: "📦 SAVED TO OFFLINE QUEUE",
-          message: `Complaint #${queuedReport.offlineTicketId} saved locally. It will auto-sync to Government Central System as soon as internet connection is restored.`,
-          timestamp: Date.now(),
-          read: false,
-          type: "info",
-          ticketId: queuedReport.offlineTicketId,
-        },
-        ...prev,
-      ]);
-      setCurrentTab("dashboard");
-      return;
-    }
-
-    const newIssuePayload = {
-      title: lastFormData.title,
-      category:
+    try {
+      const categoryLabel =
         lastFormData.category === "light"
           ? "Street Light"
           : lastFormData.category === "water"
           ? "Water Leakage"
           : lastFormData.category === "garbage"
           ? "Garbage / Waste"
-          : "Road Damage",
-      description: lastFormData.description,
-      priority: lastAnalysis.priorityLevel,
-      priorityScore: lastAnalysis.priorityScore,
-      department: lastAnalysis.recommendedDept,
-      locationName: lastFormData.locationName,
-      lat: lastFormData.lat,
-      lng: lastFormData.lng,
-      imageUrl: lastFormData.imageBase64,
-      reporter: user.name,
-      citizenPhone: lastFormData.citizenPhone || user.mobile,
-      breakdown: {
-        severity: lastAnalysis.severity,
-        publicImpact: lastAnalysis.publicImpact,
-        safetyRisk: lastAnalysis.safetyRisk,
-      },
-      recommendation: lastAnalysis.recommendation,
-      aiConfidence: lastAnalysis.confidence,
-    };
+          : "Road Damage";
 
-    try {
-      const res = await fetch("/api/issues", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(newIssuePayload),
+      const priorityMapped =
+        lastAnalysis.priorityLevel === "CRITICAL" ||
+        lastAnalysis.priorityLevel === "HIGH" ||
+        lastAnalysis.priorityLevel === "MEDIUM" ||
+        lastAnalysis.priorityLevel === "LOW"
+          ? lastAnalysis.priorityLevel
+          : "MEDIUM";
+
+      const saved = await civicOfflineService.submitComplaintLocally({
+        title: lastFormData.title,
+        description: lastFormData.description,
+        category: categoryLabel,
+        priority: priorityMapped,
+        latitude: lastFormData.lat,
+        longitude: lastFormData.lng,
+        address: lastFormData.locationName,
+        imageDataUrlOrBase64: lastFormData.imageBase64,
       });
 
-      const data = await res.json();
-      if (data.success && data.issue) {
-        setIssues((prev) => [data.issue, ...prev]);
-
-        // Proactively activate 24/7 WhatsApp AI Grievance Assistant
-        const assignedPhone = lastFormData.citizenPhone || user.mobile || "+91 98765 43210";
-        if (lastFormData.enableWhatsAppFollowUp !== false) {
-          setWhatsAppTicketData({
-            ticketId: data.issue.ticketId || data.issue.id,
-            issue: data.issue,
-            phone: assignedPhone,
-          });
-          setIsWhatsAppModalOpen(true);
-        }
-
-        setNotifications((prev) => [
-          {
-            id: `wa-initiated-${Date.now()}`,
-            title: "💬 24/7 WHATSAPP AI ASSISTANT ACTIVATED",
-            message: `Automated WhatsApp follow-up initiated for Ticket #${data.issue.ticketId}. Our 24/7 AI bot is interviewing you to assess community impact & speed up SLA resolution.`,
-            timestamp: Date.now(),
-            read: false,
-            type: "info",
-            ticketId: data.issue.ticketId,
-          },
-          ...prev,
-        ]);
-      } else {
-        throw new Error("Server error");
-      }
-    } catch (err) {
-      console.warn("Network error posting issue - saving to offline queue:", err);
-      const queued = saveReportToQueue(lastFormData, lastAnalysis, user.name);
       setNotifications((prev) => [
         {
-          id: `offline-saved-${Date.now()}`,
-          title: "📦 SAVED TO OFFLINE QUEUE",
-          message: `Connection dropped. Complaint #${queued.offlineTicketId} saved to offline queue and will sync automatically.`,
+          id: `local-saved-${Date.now()}`,
+          title: "LOCAL DEVICE SAVE",
+          message: `${LOCAL_SAVE_CONFIRMATION_MESSAGE} Local Ref: ${saved.complaint.reference_id}`,
           timestamp: Date.now(),
           read: false,
           type: "info",
-          ticketId: queued.offlineTicketId,
+          ticketId: saved.complaint.reference_id,
+        },
+        ...prev,
+      ]);
+      setLocalSaveError(false);
+      setCurrentTab("dashboard");
+    } catch (err) {
+      console.error("Failed to save complaint locally:", err);
+      setLocalSaveError(true);
+      setNotifications((prev) => [
+        {
+          id: `local-error-${Date.now()}`,
+          title: "LOCAL SAVE FAILED",
+          message: err instanceof Error ? err.message : "Could not persist complaint to local storage.",
+          timestamp: Date.now(),
+          read: false,
+          type: "info",
         },
         ...prev,
       ]);
     }
-
-    setCurrentTab("dashboard");
   };
 
-  // Toggle User Role
+  // Navigate to login instead of fake role toggle
   const handleToggleUserRole = () => {
-    setUser((prev) => {
-      const nextRole = prev.role === "citizen" ? "admin" : "citizen";
-      return {
-        ...prev,
-        role: nextRole,
-        name: nextRole === "admin" ? "Sarah Jenkins (Officer)" : "Michael Chen",
-      };
-    });
+    setCurrentTab("login");
   };
 
   // Update status with Department Authority enforcement
@@ -549,8 +561,8 @@ export default function App() {
             </span>
           </div>
         )}
-        {/* Background Ambient Depth Orbs - Modern Civic Tech Theme */}
-        <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+        {/* Background Ambient Depth Orbs (hidden on mobile for smoother WebView scrolling) */}
+        <div className="hidden sm:block fixed inset-0 pointer-events-none z-0 overflow-hidden">
           <div className="absolute top-[-15%] left-[-10%] w-[65vw] h-[65vw] max-w-[700px] max-h-[700px] rounded-full bg-gradient-to-br from-orange-600/12 to-amber-600/5 blur-[140px]"></div>
           <div className="absolute bottom-[-15%] right-[-10%] w-[55vw] h-[55vw] max-w-[650px] max-h-[650px] rounded-full bg-gradient-to-tl from-blue-600/10 via-emerald-600/5 to-transparent blur-[140px]"></div>
           <div className="absolute top-[40%] right-[10%] w-[35vw] h-[35vw] max-w-[400px] max-h-[400px] rounded-full bg-orange-500/5 blur-[120px]"></div>
@@ -559,7 +571,7 @@ export default function App() {
       {/* Top Shared Header */}
       <Header
         currentTab={currentTab}
-        onNavigate={setCurrentTab}
+        onNavigate={handleNavigate}
         user={user}
         onToggleUserRole={handleToggleUserRole}
         notifications={notifications}
@@ -572,9 +584,28 @@ export default function App() {
         }}
       />
 
+      <ConnectionStatusBanner
+        network={networkState}
+        pendingCount={pendingSyncCount}
+        hasLocalError={localSaveError}
+        isPersistentStorage={isPersistentStorage}
+      />
+
       {/* Main Tab Render */}
       <div className="flex-1 flex flex-col">
-        {currentTab === "home" && <HomeScreen onNavigate={setCurrentTab} />}
+        <ErrorBoundary
+          key={currentTab}
+          fallbackTitle="Screen Failed to Load"
+          fallbackMessage="This view could not be loaded. Your locally saved complaints remain safe. Tap Retry to reload."
+        >
+        <Suspense
+          fallback={
+            <div className="flex-1 flex items-center justify-center p-8 text-xs text-white/60">
+              Loading screen...
+            </div>
+          }
+        >
+        {currentTab === "home" && <HomeScreen onNavigate={handleNavigate} issues={issues} />}
 
         {currentTab === "report" && (
           <ReportScreen
@@ -603,7 +634,7 @@ export default function App() {
             issues={issues}
             user={user}
             onSelectIssue={(issue) => setSelectedModalIssue(issue)}
-            onNavigate={setCurrentTab}
+            onNavigate={handleNavigate}
             onArchiveIssue={handleArchiveIssue}
             onDeleteIssue={handleDeleteIssue}
             onRestoreIssue={handleRestoreIssue}
@@ -624,7 +655,7 @@ export default function App() {
           <LiveMapScreen
             issues={issues}
             onSelectIssue={(issue) => setSelectedModalIssue(issue)}
-            onNavigate={setCurrentTab}
+            onNavigate={handleNavigate}
             onPinLocationForReport={(loc) => setPreselectedReportLocation(loc)}
           />
         )}
@@ -646,14 +677,46 @@ export default function App() {
         )}
 
         {currentTab === "admin" && (
-          <AdminScreen
-            issues={issues}
-            onUpdateIssueStatus={handleUpdateIssueStatus}
-            onRefreshIssues={fetchIssues}
-            user={user}
-            onUpdateUser={setUser}
-          />
+          isAuthorizedCommandCenterUser(user) ? (
+            <AdminScreen
+              issues={issues}
+              onUpdateIssueStatus={handleUpdateIssueStatus}
+              onRefreshIssues={fetchIssues}
+              user={user}
+              onUpdateUser={setUser}
+            />
+          ) : (
+            <div className="flex-1 flex items-center justify-center p-6">
+              <div className="max-w-md w-full rounded-2xl border border-amber-500/30 bg-slate-900/90 p-6 text-center space-y-4">
+                <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                  <span className="material-symbols-outlined text-2xl">lock</span>
+                </div>
+                <h2 className="text-base font-bold text-white">Command Center Access Restricted</h2>
+                <p className="text-xs text-white/70 leading-relaxed">
+                  Command Center is restricted to authenticated government officials and administrators. Server-side RBAC is enforced on all /api/v1/* endpoints.
+                </p>
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate("login")}
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-black text-xs font-bold uppercase cursor-pointer"
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleNavigate("home")}
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold uppercase cursor-pointer"
+                  >
+                    Return Home
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
         )}
+        </Suspense>
+        </ErrorBoundary>
       </div>
 
       {/* Shared Accountability & Complaint Tracking Modal */}
@@ -689,41 +752,51 @@ export default function App() {
         />
       )}
 
-      {/* 24/7 WhatsApp AI Grievance Assistant Modal */}
-      <WhatsAppAiAssistantModal
-        isOpen={isWhatsAppModalOpen}
-        onClose={() => setIsWhatsAppModalOpen(false)}
-        ticketId={whatsAppTicketData?.ticketId}
-        issue={whatsAppTicketData?.issue}
-        citizenPhone={whatsAppTicketData?.phone || user.mobile}
-        onNavigateToDashboard={() => {
-          setIsWhatsAppModalOpen(false);
-          setCurrentTab("admin");
-        }}
-        onIssueCreated={(newIssue) => {
-          setIssues((prev) => [newIssue, ...prev]);
-          setNotifications((prev) => [
-            {
-              id: `wa-new-ticket-${Date.now()}`,
-              title: "📱 புதிய புகார் பதிவு செய்யப்பட்டது (WhatsApp AI)",
-              message: `Ticket #${newIssue.ticketId} (${newIssue.title}) வாட்ஸ்அப் மூலம் வெற்றிகரமாக பதிவு செய்யப்பட்டு ${newIssue.department} துறைக்கு அனுப்பப்பட்டுள்ளது.`,
-              timestamp: Date.now(),
-              read: false,
-              type: "info",
-              ticketId: newIssue.ticketId,
-            },
-            ...prev,
-          ]);
-        }}
-        onIssueUpdated={(updatedIssue) => {
-          setIssues((prev) =>
-            prev.map((i) => (i.id === updatedIssue.id ? updatedIssue : i))
-          );
-          if (selectedModalIssue && selectedModalIssue.id === updatedIssue.id) {
-            setSelectedModalIssue(updatedIssue);
-          }
-        }}
-      />
+      {/* 24/7 WhatsApp AI Grievance Assistant Modal (lazy-loaded only when opened) */}
+      {isWhatsAppModalOpen && (
+        <ErrorBoundary
+          fallbackTitle="Assistant Unavailable"
+          fallbackMessage="Unable to load the assistant modal. Tap Retry or close this window."
+          onReset={() => setIsWhatsAppModalOpen(false)}
+        >
+          <Suspense fallback={null}>
+            <WhatsAppAiAssistantModal
+              isOpen={isWhatsAppModalOpen}
+              onClose={() => setIsWhatsAppModalOpen(false)}
+              ticketId={whatsAppTicketData?.ticketId}
+              issue={whatsAppTicketData?.issue}
+              citizenPhone={whatsAppTicketData?.phone || user.mobile}
+              onNavigateToDashboard={() => {
+                setIsWhatsAppModalOpen(false);
+                handleNavigate("admin");
+              }}
+            onIssueCreated={(newIssue) => {
+              setIssues((prev) => [newIssue, ...prev]);
+              setNotifications((prev) => [
+                {
+                  id: `wa-new-ticket-${Date.now()}`,
+                  title: "📱 புதிய புகார் பதிவு செய்யப்பட்டது (WhatsApp AI)",
+                  message: `Ticket #${newIssue.ticketId} (${newIssue.title}) வாட்ஸ்அப் மூலம் வெற்றிகரமாக பதிவு செய்யப்பட்டு ${newIssue.department} துறைக்கு அனுப்பப்பட்டுள்ளது.`,
+                  timestamp: Date.now(),
+                  read: false,
+                  type: "info",
+                  ticketId: newIssue.ticketId,
+                },
+                ...prev,
+              ]);
+            }}
+            onIssueUpdated={(updatedIssue) => {
+              setIssues((prev) =>
+                prev.map((i) => (i.id === updatedIssue.id ? updatedIssue : i))
+              );
+              if (selectedModalIssue && selectedModalIssue.id === updatedIssue.id) {
+                setSelectedModalIssue(updatedIssue);
+              }
+            }}
+          />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
       {/* Floating 24/7 WhatsApp AI Quick-Action Button */}
       <button
@@ -731,14 +804,15 @@ export default function App() {
           setWhatsAppTicketData(null);
           setIsWhatsAppModalOpen(true);
         }}
-        className="fixed bottom-20 md:bottom-8 right-3 sm:right-6 z-40 bg-[#25D366] hover:bg-[#20ba59] active:scale-95 text-black font-extrabold p-2.5 sm:px-4 sm:py-3 rounded-full shadow-[0_6px_28px_rgba(37,211,102,0.45)] flex items-center gap-2 sm:gap-2.5 transition-all group border-2 border-white/20 cursor-pointer"
+        aria-label="Open 24/7 WhatsApp AI Grievance Bot"
+        className="hide-on-keyboard fixed bottom-20 md:bottom-8 right-3 sm:right-6 z-40 bg-[#25D366] hover:bg-[#20ba59] active:scale-95 text-black font-extrabold p-2.5 sm:px-4 sm:py-3 rounded-full shadow-[0_6px_28px_rgba(37,211,102,0.45)] flex items-center gap-2 sm:gap-2.5 transition-all group border-2 border-white/20 cursor-pointer min-h-[48px] min-w-[48px]"
         title="24/7 WhatsApp AI Grievance Bot - Report any problem or chat directly"
       >
         <div className="relative">
           <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center text-[#075E54] shadow">
             <span className="material-symbols-outlined text-xl">chat</span>
           </div>
-          <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 border-2 border-white rounded-full animate-ping"></span>
+          <span className="absolute -top-1 -right-1 w-3 h-3 bg-red-500 border-2 border-white rounded-full"></span>
         </div>
         <div className="hidden sm:flex flex-col text-left pr-1">
           <span className="text-[12px] font-black text-black leading-tight tracking-tight">
@@ -750,19 +824,12 @@ export default function App() {
         </div>
       </button>
 
-      {/* Floating Presentation & Demo Control Bar */}
-      <DemoSimulationPanel
-        issues={issues}
-        onRefreshIssues={fetchIssues}
-        onToggleUserRole={handleToggleUserRole}
-        userRole={user.role}
-      />
-
       {/* Persistent Bottom Nav for Mobile */}
       <BottomNav
         currentTab={currentTab}
-        onNavigate={setCurrentTab}
+        onNavigate={handleNavigate}
         activeIssueCount={issues.filter((i) => i.status !== "Resolved" && i.status !== "Closed").length}
+        user={user}
       />
       </div>
     </APIProvider>

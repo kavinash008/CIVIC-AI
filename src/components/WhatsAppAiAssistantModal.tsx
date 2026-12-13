@@ -216,12 +216,6 @@ export const WhatsAppAiAssistantModal: React.FC<WhatsAppAiAssistantModalProps> =
       }
     } else {
       if (!speechSupported) {
-        // Fallback simulation if speech recognition is not supported in environment
-        setIsListening(true);
-        setSpeechDuration(0);
-        speechTimerRef.current = setInterval(() => {
-          setSpeechDuration((prev) => prev + 1);
-        }, 1000);
         return;
       }
 
@@ -1487,15 +1481,6 @@ export const WhatsAppAiAssistantModal: React.FC<WhatsAppAiAssistantModalProps> =
                     </div>
                     <span className="material-symbols-outlined text-xs">arrow_forward</span>
                   </button>
-
-                  {/* Reset For Fresh Demo */}
-                  <button
-                    onClick={handleResetForDemo}
-                    className="w-full bg-white/5 hover:bg-white/10 active:scale-98 text-white/70 hover:text-white font-semibold text-xs py-2 px-3 rounded-xl border border-white/5 flex items-center justify-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <span className="material-symbols-outlined text-sm">restart_alt</span>
-                    <span>புதிய மாதிரி புகார் தொடங்கு (Reset Demo)</span>
-                  </button>
                 </div>
               </aside>
             )}
@@ -1622,8 +1607,8 @@ export const WhatsAppAiAssistantModal: React.FC<WhatsAppAiAssistantModalProps> =
 
                 <div>
                   <span className="text-white/50 block text-[11px]">Verify Token (hub.verify_token):</span>
-                  <code className="bg-black/50 px-2.5 py-1.5 rounded-lg font-mono text-cyan-300 text-xs block mt-1 select-all">
-                    civic_tn_webhook_token_2026
+                  <code className="bg-black/50 px-2.5 py-1.5 rounded-lg font-mono text-amber-300 text-xs block mt-1">
+                    Not configured (set WHATSAPP_WEBHOOK_VERIFY_TOKEN on server)
                   </code>
                 </div>
 
@@ -1638,53 +1623,14 @@ export const WhatsAppAiAssistantModal: React.FC<WhatsAppAiAssistantModalProps> =
               </div>
             </div>
 
-            {/* Test Simulation Button */}
-            <div className="bg-[#182229] border border-white/10 rounded-2xl p-4 space-y-3">
-              <h4 className="text-xs font-bold text-orange-400 uppercase tracking-wider flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-sm">smart_toy</span>
-                Simulate Real Incoming WhatsApp Message from Citizen Phone
+            <div className="bg-[#182229] border border-white/10 rounded-2xl p-4 space-y-2">
+              <h4 className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-sm">info</span>
+                WhatsApp Integration Status
               </h4>
               <p className="text-xs text-white/60">
-                Click below to simulate an incoming message from a citizen's mobile phone (+91 94440 88990) reporting a live street light failure in Tanglish.
+                WhatsApp Business Cloud API webhook is not configured. Incoming message simulation has been disabled.
               </p>
-
-              <button
-                onClick={async () => {
-                  setIsLoading(true);
-                  try {
-                    const res = await fetch("/api/whatsapp/simulate-incoming", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        fromPhone: "+91 94440 88990",
-                        message: "Anna nagar 4th street la 3 naala street light eriyala romba dark ah irukku, accident aaga vaipu irukku",
-                        senderName: "Karthik Raja",
-                      }),
-                    });
-                    const data = await res.json();
-                    if (data.success && data.aiRedressalResult?.createdIssue) {
-                      if (onIssueCreated) {
-                        onIssueCreated(data.aiRedressalResult.createdIssue);
-                      }
-                      setActiveTab("chat");
-                      setMessages((prev) => [
-                        ...prev,
-                        data.aiRedressalResult.userMessage,
-                        data.aiRedressalResult.botMessage,
-                      ]);
-                    }
-                  } catch (e) {
-                    console.error("Simulation error:", e);
-                  } finally {
-                    setIsLoading(false);
-                  }
-                }}
-                disabled={isLoading}
-                className="bg-orange-600 hover:bg-orange-500 active:scale-95 text-white font-bold text-xs px-4 py-2.5 rounded-xl flex items-center gap-2 shadow cursor-pointer disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-sm">play_arrow</span>
-                <span>Simulate Citizen Incoming WhatsApp Message</span>
-              </button>
             </div>
           </div>
         )}

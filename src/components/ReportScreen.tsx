@@ -10,10 +10,16 @@ import {
   getSamplePhotosForSelection,
   SampleProofPhoto,
 } from "../data/defaultProofPhotos";
+import { generateOfflineAnalysis } from "../utils/offlineQueue";
 import {
-  saveReportToQueue,
-  generateOfflineAnalysis,
-} from "../utils/offlineQueue";
+  civicOfflineService,
+  LOCAL_SAVE_CONFIRMATION_MESSAGE,
+} from "../services/civicOfflineService";
+import { isBackendServerConfigured, networkService } from "../services/networkService";
+import {
+  captureEvidencePhoto,
+  getCurrentGpsCoordinates,
+} from "../services/nativePlatformService";
 import { reverseGeocodeCoords } from "../utils/reverseGeocode";
 
 interface ReportScreenProps {
@@ -359,78 +365,52 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
     }
   };
 
-  // Handle High-Accuracy Geolocation + Google Maps Reverse Geocoding
-  const handleGetLocation = () => {
+  // Handle High-Accuracy Geolocation + Reverse Geocoding (real GPS only, no fabricated fallback)
+  const handleGetLocation = async () => {
     setIsLocating(true);
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          const { latitude, longitude, accuracy } = position.coords;
-          setCoords({
-            lat: latitude,
-            lng: longitude,
-          });
-          const fallbackLabel = `GPS: ${latitude.toFixed(5)}°N, ${longitude.toFixed(5)}°E (±${Math.round(accuracy || 15)}m)`;
-          setLocationName(fallbackLabel);
-          try {
-            const geocoded = await reverseGeocodeCoords(latitude, longitude);
-            if (geocoded?.formattedAddress) {
-              setLocationName(geocoded.formattedAddress);
-            }
-          } catch {
-            // Keep accurate GPS coordinates fallback
-          } finally {
-            setIsLocating(false);
+    try {
+      const gps = await getCurrentGpsCoordinates();
+      if (gps.ok === false) {
+        setErrorMsg(gps.error);
+        setLocationName("GPS unavailable — select location on map or enter address manually");
+        return;
+      }
+
+      setCoords({ lat: gps.latitude, lng: gps.longitude });
+      const fallbackLabel = `GPS: ${gps.latitude.toFixed(5)}°N, ${gps.longitude.toFixed(5)}°E (±${gps.accuracy}m)`;
+      setLocationName(fallbackLabel);
+
+      if (isBackendServerConfigured()) {
+        try {
+          const geocoded = await reverseGeocodeCoords(gps.latitude, gps.longitude);
+          if (geocoded?.formattedAddress) {
+            setLocationName(geocoded.formattedAddress);
           }
-        },
-        () => {
-          // Fallback to Chennai center if GPS denied
-          setCoords({ lat: 13.0827, lng: 80.2707 });
-          setLocationName("Anna Nagar, Chennai District, Tamil Nadu");
-          setIsLocating(false);
-        },
-        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
-      );
-    } else {
+        } catch {
+          // Keep accurate GPS coordinates label
+        }
+      }
+    } finally {
       setIsLocating(false);
     }
   };
 
-  // Direct save to offline queue
-  const handleDirectOfflineQueue = () => {
-    if (!title.trim()) {
-      setErrorMsg("Please enter a title for the civic issue.");
-      return;
+  const handleNativePhotoCapture = async (mode: "camera" | "photos") => {
+    const res = await captureEvidencePhoto(mode);
+    if (res.ok === true) {
+      setImagePreview(res.dataUrl);
+      setIsReferenceSample(false);
+      setErrorMsg(null);
+    } else if (!res.cancelled) {
+      setErrorMsg(res.error);
     }
-    setErrorMsg(null);
-
-    const formData = {
-      title,
-      category,
-      description,
-      imageBase64: imagePreview || undefined,
-      locationName,
-      lat: coords.lat,
-      lng: coords.lng,
-      citizenPhone,
-      enableWhatsAppFollowUp,
-    };
-
-    const syntheticAnalysis = generateOfflineAnalysis(title, category, description);
-    const queuedReport = saveReportToQueue(formData, syntheticAnalysis, "Citizen Reporter (Offline)");
-
-    setOfflineNotice(
-      `📦 புகார் இணைப்பிலா வரிசையில் சேமிக்கப்பட்டது (Saved to Offline Storage Queue)! தற்காலிக எண்: #${queuedReport.offlineTicketId}. இணைய இணைப்பு வந்ததும் தானாக அரசு சேவையகத்தில் பதிவேற்றப்படும்.`
-    );
-
-    onAnalysisComplete(syntheticAnalysis, formData, true);
   };
 
-  // Handle Form Submit & AI Analysis
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
-      setErrorMsg("Please enter a title for the civic issue.");
+  // Direct save to SQLite local storage + sync queue
+  const handleDirectOfflineQueue = async () => {
+    if (isAnalyzing) return;
+    if (!title.trim() || !description.trim()) {
+      setErrorMsg("Please enter both a title and description for the civic issue.");
       return;
     }
     setErrorMsg(null);
@@ -448,15 +428,80 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
       enableWhatsAppFollowUp,
     };
 
-    // If browser is offline, directly synthesize and queue in localStorage
-    if (!navigator.onLine) {
-      setIsAnalyzing(false);
-      const offlineAnalysis = generateOfflineAnalysis(title, category, description);
-      const queuedItem = saveReportToQueue(formData, offlineAnalysis, "Citizen Reporter (Offline Mode)");
+    try {
+      const saved = await civicOfflineService.submitComplaintLocally({
+        title,
+        description,
+        category: category || "road",
+        priority: "MEDIUM",
+        latitude: coords.lat,
+        longitude: coords.lng,
+        address: locationName,
+        imageDataUrlOrBase64: imagePreview || undefined,
+      });
+
+      const localClassification = generateOfflineAnalysis(title, category, description);
       setOfflineNotice(
-        `📦 சாதனம் ஆஃப்லைனில் உள்ளது. புகார் எண் #${queuedItem.offlineTicketId} சேமிக்கப்பட்டது. இணையம் வந்ததும் தானாக ஒத்திசைக்கப்படும்.`
+        `${LOCAL_SAVE_CONFIRMATION_MESSAGE} Local Reference ID: ${saved.complaint.reference_id}`
       );
-      onAnalysisComplete(offlineAnalysis, formData, true);
+      onAnalysisComplete(localClassification, formData, true);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Failed to save complaint locally."
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  };
+
+  // Handle Form Submit (saves locally if offline or backend unconfigured; calls AI only when server configured)
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isAnalyzing) return;
+    if (!title.trim() || !description.trim()) {
+      setErrorMsg("Please enter both a title and description for the civic issue.");
+      return;
+    }
+    setErrorMsg(null);
+    setIsAnalyzing(true);
+
+    const formData = {
+      title,
+      category,
+      description,
+      imageBase64: imagePreview || undefined,
+      locationName,
+      lat: coords.lat,
+      lng: coords.lng,
+      citizenPhone,
+      enableWhatsAppFollowUp,
+    };
+
+    const net = networkService.getSnapshot();
+    if (!net.connected || !isBackendServerConfigured()) {
+      try {
+        const saved = await civicOfflineService.submitComplaintLocally({
+          title,
+          description,
+          category: category || "road",
+          priority: "MEDIUM",
+          latitude: coords.lat,
+          longitude: coords.lng,
+          address: locationName,
+          imageDataUrlOrBase64: imagePreview || undefined,
+        });
+        const localClassification = generateOfflineAnalysis(title, category, description);
+        setOfflineNotice(
+          `${LOCAL_SAVE_CONFIRMATION_MESSAGE} Local Reference ID: ${saved.complaint.reference_id}`
+        );
+        onAnalysisComplete(localClassification, formData, true);
+      } catch (err) {
+        setErrorMsg(
+          err instanceof Error ? err.message : "Failed to save complaint locally."
+        );
+      } finally {
+        setIsAnalyzing(false);
+      }
       return;
     }
 
@@ -478,19 +523,30 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
       if (data.success && data.analysis) {
         onAnalysisComplete(data.analysis, formData, false);
       } else {
-        throw new Error("Failed to parse analysis");
+        throw new Error(data.error || "Analysis service unavailable");
       }
-    } catch (err) {
-      console.warn("AI Analysis error - falling back to offline queue:", err);
-      // Fallback analysis if offline
-      const fallbackAnalysis = generateOfflineAnalysis(title, category, description);
-      const queuedReport = saveReportToQueue(formData, fallbackAnalysis, "Citizen Reporter (Network Outage Queue)");
-
-      setOfflineNotice(
-        `⚠️ சேவையக இணைப்பு கிடைக்கவில்லை. புகார் இணைப்பிலா வரிசையில் சேமிக்கப்பட்டது (Saved to Offline Queue #${queuedReport.offlineTicketId}).`
-      );
-
-      onAnalysisComplete(fallbackAnalysis, formData, true);
+    } catch {
+      try {
+        const saved = await civicOfflineService.submitComplaintLocally({
+          title,
+          description,
+          category: category || "road",
+          priority: "MEDIUM",
+          latitude: coords.lat,
+          longitude: coords.lng,
+          address: locationName,
+          imageDataUrlOrBase64: imagePreview || undefined,
+        });
+        const localClassification = generateOfflineAnalysis(title, category, description);
+        setOfflineNotice(
+          `${LOCAL_SAVE_CONFIRMATION_MESSAGE} Local Reference ID: ${saved.complaint.reference_id}`
+        );
+        onAnalysisComplete(localClassification, formData, true);
+      } catch (saveErr) {
+        setErrorMsg(
+          saveErr instanceof Error ? saveErr.message : "Failed to save complaint locally."
+        );
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -948,117 +1004,6 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
             </div>
           )}
 
-          {/* Grid of Sample Reference Images Filtered by Department & Category */}
-          <div className="space-y-3" id="sample-reference-grid-container">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-amber-400 text-base">
-                  auto_awesome
-                </span>
-                <span className="text-xs font-black uppercase tracking-wider text-white">
-                  Sample Reference Images ({filteredSamplePhotos.length})
-                </span>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-white/50 uppercase font-semibold">
-                  Filtered by:
-                </span>
-                <span className="text-[10px] font-extrabold px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 border border-orange-500/30">
-                  {currentDeptConfig?.name || "Department"} → {currentComplaintConfig?.name || "Category"}
-                </span>
-              </div>
-            </div>
-
-            <p className="text-[11px] text-white/60">
-              Filtered based on your selected department (<strong>{currentDeptConfig?.name}</strong>) and complaint category (<strong>{currentComplaintConfig?.name}</strong>). Click any reference card to select it as your placeholder:
-            </p>
-
-            {/* The Reference Images Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" id="reference-images-grid">
-              {filteredSamplePhotos.map((sample) => {
-                const isSelected = isReferenceSample && imagePreview === sample.imageUrl;
-                return (
-                  <div
-                    key={sample.id}
-                    id={`ref-card-${sample.id}`}
-                    onClick={() => handleSelectSamplePhoto(sample)}
-                    className={`group relative rounded-2xl overflow-hidden border p-3 flex flex-col justify-between transition-all cursor-pointer ${
-                      isSelected
-                        ? "bg-amber-500/10 border-amber-500 ring-2 ring-amber-500/40 shadow-[0_0_24px_rgba(245,158,11,0.25)]"
-                        : "bg-black/40 border-white/10 hover:border-amber-500/50 hover:bg-white/5"
-                    }`}
-                  >
-                    {/* Thumbnail Container */}
-                    <div className="relative rounded-xl overflow-hidden h-36 bg-black/70 mb-2.5">
-                      <img
-                        src={sample.imageUrl}
-                        alt={sample.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                        referrerPolicy="no-referrer"
-                      />
-
-                      {/* Prominent 'Reference' Label Badge */}
-                      <div className="absolute top-2 left-2">
-                        <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider bg-amber-500 text-black px-2 py-0.5 rounded-md shadow-md border border-amber-400">
-                          <span className="material-symbols-outlined text-[11px] font-black">bookmark</span>
-                          Reference
-                        </span>
-                      </div>
-
-                      {/* Department / Category Mini Tag */}
-                      <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between">
-                        <span className="text-[9px] font-bold uppercase tracking-wider bg-black/85 text-white/90 px-2 py-0.5 rounded backdrop-blur-md border border-white/15">
-                          {sample.badgeLabel}
-                        </span>
-                        {isSelected && (
-                          <span className="bg-amber-500 text-black text-[9px] font-black uppercase px-1.5 py-0.5 rounded flex items-center gap-0.5 shadow-md">
-                            <span className="material-symbols-outlined text-[11px]">check</span>
-                            Active
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Content */}
-                    <div className="space-y-1">
-                      <h4 className="text-xs font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-1">
-                        {sample.title}
-                      </h4>
-                      <p className="text-[10px] text-amber-400/90 font-medium line-clamp-1">
-                        {sample.titleTa}
-                      </p>
-                      <p className="text-[11px] text-white/50 line-clamp-2 leading-relaxed">
-                        {sample.description}
-                      </p>
-                    </div>
-
-                    {/* Action Button */}
-                    <div className="mt-3 pt-2.5 border-t border-white/10">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleSelectSamplePhoto(sample);
-                        }}
-                        className={`w-full text-[10px] font-black uppercase tracking-wider py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                          isSelected
-                            ? "bg-amber-500 text-black shadow-md shadow-amber-500/20"
-                            : "bg-white/10 hover:bg-amber-500 hover:text-black text-white"
-                        }`}
-                      >
-                        <span className="material-symbols-outlined text-[14px]">
-                          {isSelected ? "check_circle" : "add_photo_alternate"}
-                        </span>
-                        <span>{isSelected ? "Selected as Placeholder" : "Select as Placeholder"}</span>
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
           {/* Standard File Input Section for Citizen Uploads */}
           <div className="pt-2 border-t border-white/10 space-y-3" id="standard-file-upload-section">
             <div className="flex items-center justify-between">
@@ -1067,6 +1012,26 @@ export const ReportScreen: React.FC<ReportScreenProps> = ({
                 Or Upload Your Own Photo (Standard File Input)
               </span>
               <span className="text-[10px] text-white/40">நேரடி புகைப்படம் பதிவேற்றம்</span>
+            </div>
+
+            {/* Native Camera & Gallery Actions (Android / Mobile) */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => void handleNativePhotoCapture("camera")}
+                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/40 text-orange-200 text-xs font-bold cursor-pointer transition-all"
+              >
+                <span className="material-symbols-outlined text-base">photo_camera</span>
+                <span>Take Photo</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleNativePhotoCapture("photos")}
+                className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white text-xs font-bold cursor-pointer transition-all"
+              >
+                <span className="material-symbols-outlined text-base">photo_library</span>
+                <span>Gallery</span>
+              </button>
             </div>
 
             {/* Standard HTML File Input */}

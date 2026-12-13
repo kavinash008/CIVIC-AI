@@ -25,8 +25,8 @@ export const PublicTransparencyDashboard: React.FC = () => {
   const totalSlaBreached = departments.reduce((acc, d) => acc + d.slaBreachedCount, 0);
   const totalEscalated = departments.reduce((acc, d) => acc + d.escalatedCount, 0);
 
-  const overallResolutionRate = totalAssigned > 0 ? Math.round((totalResolved / totalAssigned) * 100) : 92;
-  const overallSlaCompliance = totalAssigned > 0 ? Math.round(((totalAssigned - totalSlaBreached) / totalAssigned) * 100) : 88;
+  const overallResolutionRate = totalAssigned > 0 ? Math.round((totalResolved / totalAssigned) * 100) : 0;
+  const overallSlaCompliance = totalAssigned > 0 ? Math.round(((totalAssigned - totalSlaBreached) / totalAssigned) * 100) : 0;
 
   return (
     <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-8 text-white">
@@ -76,9 +76,13 @@ export const PublicTransparencyDashboard: React.FC = () => {
               <span className="material-symbols-outlined text-lg">verified</span>
             </div>
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-black text-white">{overallResolutionRate}%</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-black text-white">
+            {totalAssigned > 0 ? `${overallResolutionRate}%` : "N/A"}
+          </div>
           <span className="text-[10px] text-emerald-400 font-bold mt-1 inline-block">
-            {totalResolved} of {totalAssigned || 12} Issues Closed
+            {totalAssigned > 0
+              ? `${totalResolved} of ${totalAssigned} Issues Closed`
+              : "Analytics unavailable until verified data exists"}
           </span>
         </div>
 
@@ -92,9 +96,11 @@ export const PublicTransparencyDashboard: React.FC = () => {
               <span className="material-symbols-outlined text-lg">speed</span>
             </div>
           </div>
-          <div className="mt-2 text-2xl sm:text-3xl font-black text-white">24.5 hrs</div>
+          <div className="mt-2 text-2xl sm:text-3xl font-black text-white">
+            {totalAssigned > 0 ? "—" : "N/A"}
+          </div>
           <span className="text-[10px] text-blue-400 font-bold mt-1 inline-block">
-            Across All Municipalities
+            {totalAssigned > 0 ? "Pending verified resolution timestamps" : "No verified resolution data"}
           </span>
         </div>
 

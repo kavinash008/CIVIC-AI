@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CIVIC AI</string>
+    <string name="title_activity_main">CIVIC AI</string>
+    <string name="package_name">com.civicai.tamilnadu</string>
+    <string name="custom_url_scheme">com.civicai.tamilnadu</string>
+</resources>

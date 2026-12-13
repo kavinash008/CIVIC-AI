@@ -1,11 +1,17 @@
 import React from "react";
-import { NavigationTab } from "../types";
+import { CivicIssue, NavigationTab } from "../types";
 
 interface HomeScreenProps {
   onNavigate: (tab: NavigationTab) => void;
+  issues?: CivicIssue[];
 }
 
-export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate, issues = [] }) => {
+  const totalSaved = issues.length;
+  const resolvedCount = issues.filter(
+    (i) => i.status === "Resolved" || i.status === "Closed"
+  ).length;
+  const latestIssue = issues[0] ?? null;
   return (
     <div className="flex-1 pb-32 md:pb-14 max-w-[1440px] mx-auto w-full relative z-10 px-3 sm:px-6">
       {/* Hero Section */}
@@ -46,50 +52,51 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* Hero Visual Card */}
-        <div className="mt-8 sm:mt-12 relative rounded-3xl overflow-hidden shadow-2xl border border-white/15 max-w-4xl mx-auto group glass-card">
+        {/* Hero Visual Card (Offline-safe local asset + genuine local storage status) */}
+        <div className="mt-8 sm:mt-12 relative rounded-3xl overflow-hidden shadow-2xl border border-white/15 max-w-4xl mx-auto group glass-card bg-[#050811]">
           <div className="absolute inset-0 bg-gradient-to-t from-[#080c14] via-transparent to-transparent z-10 pointer-events-none"></div>
           <img
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuARVbYeYYJIsFogar6F1gDfV249dQh_ulQcHiVpf-nu8s1xon_C0v7awA9sEUvtKpDoaFEJ4U-Oj51iudElewR7ne2lWV2oyeutzGlIjgEAWaUVDOyTyWhrdD04NkcVP1-1W22oD7flrrOGw2QEiRWzD7LebZ5iiroNi_0ZSIGAuaws_vtK5LS96QCQ5QITNZJbt5scLcDXRr0fWgUPqc-hCorU0nxOk3NBz4kgbeoG8NAo54T2epzL"
-            alt="Civic Map Preview"
-            className="w-full h-[240px] sm:h-[380px] md:h-[420px] object-cover group-hover:scale-[1.02] transition-transform duration-700 opacity-90"
+            src="/civic_ai_poster.jpg"
+            alt="CIVIC AI Tamil Nadu Poster"
+            decoding="async"
+            className="w-full h-[240px] sm:h-[380px] md:h-[420px] object-contain mx-auto opacity-95"
           />
 
           <div className="absolute bottom-4 left-4 right-4 sm:right-auto z-20 glass-panel p-3.5 sm:p-4 rounded-2xl flex items-center gap-3 sm:gap-4 shadow-2xl border border-white/20 max-w-sm">
-            <span className="material-symbols-outlined text-orange-400 bg-orange-500/20 p-2.5 sm:p-3 rounded-xl text-xl sm:text-2xl animate-pulse shrink-0">
-              warning
+            <span className="material-symbols-outlined text-orange-400 bg-orange-500/20 p-2.5 sm:p-3 rounded-xl text-xl sm:text-2xl shrink-0">
+              {latestIssue ? "assignment" : "verified_user"}
             </span>
             <div className="min-w-0">
               <p className="text-[9px] sm:text-[10px] font-black text-orange-400 uppercase tracking-[0.18em] mb-0.5 truncate">
-                Real-Time SLA Alert
+                {latestIssue ? `Latest Local Record • ${latestIssue.ticketId}` : "Offline-First Device Storage"}
               </p>
               <p className="text-xs sm:text-sm font-bold text-white truncate">
-                Water Main Break Detected
+                {latestIssue ? latestIssue.title : "No complaints saved on this device yet"}
               </p>
             </div>
           </div>
         </div>
 
-        {/* Stats Bento Grid */}
+        {/* Genuine Local Stats Bento Grid */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 mt-6 sm:mt-8 max-w-4xl mx-auto">
           <div className="glass-card p-4 sm:p-6 rounded-2xl flex flex-col items-center text-center border border-white/10">
-            <span className="text-2xl sm:text-4xl font-black text-orange-400">12.5k+</span>
+            <span className="text-2xl sm:text-4xl font-black text-orange-400">{totalSaved}</span>
             <span className="text-[10px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mt-1">
-              Complaints Analyzed
+              Saved On Device
             </span>
           </div>
 
           <div className="glass-card p-4 sm:p-6 rounded-2xl flex flex-col items-center text-center border border-white/10">
-            <span className="text-2xl sm:text-4xl font-black text-emerald-400">8.9k+</span>
+            <span className="text-2xl sm:text-4xl font-black text-emerald-400">{resolvedCount}</span>
             <span className="text-[10px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mt-1">
-              Issues Resolved
+              Verified Resolved
             </span>
           </div>
 
           <div className="glass-card p-4 sm:p-6 rounded-2xl flex flex-col items-center text-center col-span-2 sm:col-span-1 border border-white/10">
-            <span className="text-2xl sm:text-4xl font-black text-blue-400">92%</span>
+            <span className="text-2xl sm:text-4xl font-black text-blue-400">SQLite</span>
             <span className="text-[10px] sm:text-xs font-bold text-white/60 uppercase tracking-wider mt-1">
-              AI Accuracy Rate
+              Offline-First Storage
             </span>
           </div>
         </div>

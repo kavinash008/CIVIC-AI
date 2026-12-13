@@ -89,23 +89,6 @@ export function getCitizenIssues(user: UserProfile, issues: CivicIssue[]): Civic
     return directMatches;
   }
 
-  // If no direct phone/name match, and user is demo citizen (e.g., Kavitha / Sundaram / Anand)
-  // or default citizen session, select complaints associated with citizens to display real badges
-  const isCitizenRole = user.role === "citizen";
-  if (isCitizenRole) {
-    // Match common citizen reporters in seed data or fallback to first 3 citizen tickets
-    const seedCitizenMatches = issues.filter(
-      (i) =>
-        i.reporter &&
-        !i.reporter.toLowerCase().includes("officer") &&
-        !i.reporter.toLowerCase().includes("admin") &&
-        !i.reporter.toLowerCase().includes("supervisor")
-    );
-    if (seedCitizenMatches.length > 0) {
-      return seedCitizenMatches;
-    }
-  }
-
   return [];
 }
 

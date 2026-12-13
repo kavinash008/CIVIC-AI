@@ -120,7 +120,7 @@ export const ComplaintLocationMapCard: React.FC<ComplaintLocationMapCardProps> =
       {/* Live Google Map Canvas (Explicit Height - CF2) */}
       <div className="relative w-full h-52 sm:h-60 bg-[#080d1a]">
         <GoogleMap
-          mapId="DEMO_MAP_ID"
+          mapId={import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || undefined}
           internalUsageAttributionIds={["gmp_mcp_codeassist_v1_aistudio"]}
           defaultCenter={{ lat, lng }}
           defaultZoom={17}

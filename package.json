@@ -11,6 +11,16 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@capacitor-community/sqlite": "^8.1.1",
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/camera": "^8.0.0",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/geolocation": "^8.0.0",
+    "@capacitor/keyboard": "^8.0.0",
+    "@capacitor/network": "^8.0.0",
+    "@capacitor/status-bar": "^8.0.0",
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/google.maps": "^3.67.1",
@@ -22,11 +32,13 @@
     "motion": "^12.23.24",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "react-is": "^19.3.1",
     "react-simple-maps": "^3.0.0",
     "recharts": "^3.10.1",
     "vite": "^6.2.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.0.0",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react-simple-maps": "^3.0.6",

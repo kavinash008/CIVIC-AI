@@ -20,12 +20,13 @@ export const NotificationCenter: React.FC<NotificationCenterProps> = ({
       {/* Bell Icon Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 flex items-center justify-center text-white transition-all cursor-pointer focus:outline-none"
+        aria-label={`Notifications (${unreadCount} unread)`}
+        className="relative w-11 h-11 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 flex items-center justify-center text-white transition-all cursor-pointer focus:outline-none"
         title="Notifications & SLA Alerts"
       >
         <span className="material-symbols-outlined text-xl">notifications</span>
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white font-black text-[10px] rounded-full flex items-center justify-center shadow-[0_0_10px_rgba(239,68,68,0.8)] animate-pulse">
+          <span className="absolute top-0.5 right-0.5 w-5 h-5 bg-red-500 text-white font-black text-[10px] rounded-full flex items-center justify-center shadow-[0_0_8px_rgba(239,68,68,0.6)]">
             {unreadCount}
           </span>
         )}

@@ -1,5 +1,10 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { CivicIssue, UserProfile } from "../types";
+import {
+  civicOfflineService,
+  LOCAL_SAVE_CONFIRMATION_MESSAGE,
+  LocalComplaintDetails,
+} from "../services/civicOfflineService";
 import { SLACountdownBadge } from "./SLACountdownBadge";
 import { ESCALATION_ROLES, getSlaStatus } from "../utils/slaEngine";
 import { InteractiveTimeline } from "./InteractiveTimeline";
@@ -46,6 +51,26 @@ export const ComplaintTrackingModal: React.FC<ComplaintTrackingModalProps> = ({
   const [isClosing, setIsClosing] = useState(false);
   const [closureError, setClosureError] = useState<string | null>(null);
   const [showEscalationFlow, setShowEscalationFlow] = useState(true);
+  const [localDetails, setLocalDetails] = useState<LocalComplaintDetails | null>(null);
+
+  useEffect(() => {
+    if (!issue) {
+      setLocalDetails(null);
+      return;
+    }
+    let cancelled = false;
+    civicOfflineService
+      .getComplaintDetails(issue.id)
+      .then((details) => {
+        if (!cancelled) setLocalDetails(details);
+      })
+      .catch(() => {
+        if (!cancelled) setLocalDetails(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [issue?.id]);
 
   if (!issue) return null;
 
@@ -200,7 +225,87 @@ export const ComplaintTrackingModal: React.FC<ComplaintTrackingModalProps> = ({
           </div>
         </div>
 
-        {/* Live Parcel-Style Accountability Meter */}
+        {/* Local SQLite Persistence, Attachments & Status History (Phase 3) */}
+        {localDetails && (
+          <div className="mb-5 p-4 rounded-2xl border border-amber-500/30 bg-amber-500/10 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-amber-400 text-lg">smartphone</span>
+                <span className="text-xs font-black uppercase tracking-wider text-amber-200">
+                  {localDetails.complaint.server_status === "NOT_SUBMITTED"
+                    ? "Local Device Record — Not Submitted to Government"
+                    : `Server Status: ${localDetails.complaint.server_status}`}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono bg-black/40 px-2 py-0.5 rounded text-amber-300 border border-amber-500/30">
+                Ref: {localDetails.complaint.reference_id}
+              </span>
+            </div>
+
+            {localDetails.complaint.server_status === "NOT_SUBMITTED" && (
+              <p className="text-xs text-white/80">
+                {LOCAL_SAVE_CONFIRMATION_MESSAGE}{" "}
+                {localDetails.pendingSync
+                  ? `(Sync Queue: ${localDetails.complaint.local_status}, Retries: ${localDetails.pendingSync.retry_count})`
+                  : `(Local Status: ${localDetails.complaint.local_status})`}
+              </p>
+            )}
+
+            {localDetails.attachments.length > 0 && (
+              <div className="space-y-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-white/60 block">
+                  Stored Attachments ({localDetails.attachments.length})
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {localDetails.attachments.map((att) =>
+                    att.fileMissing || !att.base64Data ? (
+                      <div
+                        key={att.record.id}
+                        className="p-2 rounded-xl bg-red-500/10 border border-red-500/30 text-[10px] text-red-300"
+                      >
+                        Attachment file missing ({att.record.file_path})
+                      </div>
+                    ) : (
+                      <img
+                        key={att.record.id}
+                        src={`data:${att.record.mime_type};base64,${att.base64Data}`}
+                        alt="Local complaint attachment"
+                        className="w-full h-24 object-cover rounded-xl border border-white/15"
+                      />
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+
+            {localDetails.history.length > 0 && (
+              <div className="space-y-1.5 pt-2 border-t border-white/10">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-white/60 block">
+                  Local Status History
+                </span>
+                <div className="space-y-1">
+                  {localDetails.history.map((h) => (
+                    <div
+                      key={h.id}
+                      className="text-[11px] text-white/80 flex items-center justify-between gap-2 bg-black/30 px-2.5 py-1.5 rounded-lg"
+                    >
+                      <span>
+                        <strong className="text-amber-300">{h.new_status}</strong>
+                        {h.remarks ? ` — ${h.remarks}` : ""}
+                      </span>
+                      <span className="text-[10px] text-white/40 font-mono shrink-0">
+                        {new Date(h.created_at).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Live Parcel-Style Accountability Meter (only when submitted to real backend) */}
+        {(!localDetails || localDetails.complaint.server_status !== "NOT_SUBMITTED") && (
         <div className="mb-5 bg-gradient-to-br from-slate-900/90 to-blue-950/40 p-4 rounded-2xl border border-white/15">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div className="bg-black/40 p-2.5 rounded-xl border border-white/10">
@@ -238,6 +343,7 @@ export const ComplaintTrackingModal: React.FC<ComplaintTrackingModalProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Exact Complaint Location on Interactive Google Map */}
         <ComplaintLocationMapCard issue={issue} />

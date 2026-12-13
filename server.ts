@@ -2,13 +2,31 @@ import express from "express";
 import path from "path";
 import { GoogleGenAI, Type } from "@google/genai";
 import dotenv from "dotenv";
+import { BackendStore } from "./server/db/backendStore";
+import { createV1Router } from "./server/routes/v1Router";
+import { createCorsMiddleware } from "./server/security/middleware";
 
 dotenv.config();
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT || 3000);
 
+app.use(createCorsMiddleware(process.env.CORS_ALLOWED_ORIGINS));
 app.use(express.json({ limit: "25mb" }));
+
+const backendStore = new BackendStore();
+app.use(
+  "/api/v1",
+  createV1Router(backendStore, {
+    getAuthSecret: () => {
+      const secret = process.env.AUTH_TOKEN_SECRET;
+      if (!secret || secret.length < 16) {
+        throw new Error("AUTH_TOKEN_SECRET (min 16 chars) is not configured.");
+      }
+      return secret;
+    },
+  })
+);
 
 // 7-Level Configurable Escalation Hierarchy Metadata
 const ESCALATION_ROLES_BACKEND = [
@@ -827,383 +845,8 @@ function getSlaMsByPriority(priority: string): number {
   }
 }
 
-// Initial mock store for civic issues with Government Accountability & SLA metadata
-let civicIssuesStore: any[] = [
-  {
-    id: "CIV-2026-000184",
-    ticketId: "CIV-2026-000184",
-    title: "Dangerous Pothole near School Pedestrian Crossing",
-    category: "Road Damage",
-    description: "Deep asphalt cavity (approx 1.5m wide, 20cm deep) on primary school route causing bicycle accidents, severe vehicular swerving, and pedestrian hazard.",
-    status: "Escalated",
-    priority: "CRITICAL",
-    priorityScore: 94,
-    department: "Roads & Municipal Engineering",
-    date: "Aug 9, 2026",
-    timestamp: Date.now() - 16 * 3600 * 1000,
-    slaDeadline: Date.now() - 4 * 3600 * 1000, // Breached 4 hours ago (12h initial SLA)
-    slaBreached: true,
-    slaBreachedAt: Date.now() - 4 * 3600 * 1000,
-    escalationLevel: 2,
-    assignedOfficer: "Rajesh Kumar (Senior Exec Engineer)",
-    assignedOfficerRole: "Assistant Executive Engineer / Supervisor",
-    locationName: "Park Road & 5th Ave (Near St. Mary's School)",
-    lat: 13.0878,
-    lng: 80.2785,
-    imageUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuARVbYeYYJIsFogar6F1gDfV249dQh_ulQcHiVpf-nu8s1xon_C0v7awA9sEUvtKpDoaFEJ4U-Oj51iudElewR7ne2lWV2oyeutzGlIjgEAWaUVDOyTyWhrdD04NkcVP1-1W22oD7flrrOGw2QEiRWzD7LebZ5iiroNi_0ZSIGAuaws_vtK5LS96QCQ5QITNZJbt5scLcDXRr0fWgUPqc-hCorU0nxOk3NBz4kgbeoG8NAo54T2epzL",
-    reporter: "S. Anitha",
-    breakdown: {
-      severity: 92,
-      publicImpact: 95,
-      safetyRisk: 98,
-      affectedPeopleEstimate: 2400,
-      environmentalImpact: 40,
-      infrastructureDamage: 85,
-      urgency: "Immediate attention required before school morning hours"
-    },
-    recommendation: "Emergency cold-mix asphalt patch with barricade deployment within 12 hours.",
-    aiConfidence: 96,
-    supportCount: 42,
-    escalationHistory: [
-      {
-        level: 2,
-        levelName: "Level 2: Senior Department Officer / Supervisor",
-        fromOfficer: "K. Vignesh (Ward Field Engineer)",
-        toOfficer: "Rajesh Kumar (Senior Exec Engineer)",
-        authorityTitle: "Assistant Executive Engineer / Supervisor",
-        reason: "🚨 12h Emergency SLA Breached without verified resolution proof",
-        timestamp: Date.now() - 4 * 3600 * 1000,
-        breachDurationMs: 4 * 3600 * 1000,
-      },
-    ],
-    activityLogs: [
-      {
-        id: "log-1",
-        action: "COMPLAINT REGISTERED BY CITIZEN",
-        actor: "S. Anitha (Citizen)",
-        timestamp: Date.now() - 16 * 3600 * 1000,
-        newStatus: "Submitted",
-        notes: "Logged with photo evidence and GPS tagged location.",
-      },
-      {
-        id: "log-2",
-        action: "AI SAFETY & SLA CLASSIFICATION",
-        actor: "CivicAI Core Engine",
-        timestamp: Date.now() - 16 * 3600 * 1000 + 45000,
-        newStatus: "Officer Assigned",
-        notes: "Priority Score: 94/100 (CRITICAL). 12-hour strict SLA countdown initiated.",
-      },
-      {
-        id: "log-3",
-        action: "🚨 AUTOMATIC ESCALATION TO LEVEL 2",
-        actor: "CivicAI SLA Auto-Escalation Engine",
-        timestamp: Date.now() - 4 * 3600 * 1000,
-        oldStatus: "Officer Assigned",
-        newStatus: "Escalated",
-        notes: "SLA exceeded by 4h. Responsibility automatically transferred to Rajesh Kumar (Senior Exec Engineer).",
-      },
-    ],
-  },
-  {
-    id: "CIV-2026-000185",
-    ticketId: "CIV-2026-000185",
-    title: "High-Tension Electric Wire Snapped & Hanging Over Road",
-    category: "Electrical / Power",
-    description: "Live 440V distribution power cable snapped due to branch falling. Dangling 1.2m above pedestrian walkway sparking intermittently.",
-    status: "Escalated",
-    priority: "CRITICAL",
-    priorityScore: 99,
-    department: "Electricity Board (TANGEDCO)",
-    date: "Aug 9, 2026",
-    timestamp: Date.now() - 20 * 3600 * 1000,
-    slaDeadline: Date.now() - 8 * 3600 * 1000, // Breached 8 hours ago
-    slaBreached: true,
-    slaBreachedAt: Date.now() - 8 * 3600 * 1000,
-    escalationLevel: 3,
-    assignedOfficer: "Dr. S. Meenakshi (Zonal Commissioner)",
-    assignedOfficerRole: "Zonal Deputy Commissioner / Municipal Engineer",
-    locationName: "Gandhi Nagar 3rd Main Rd (Near Bus Stop)",
-    lat: 13.0825,
-    lng: 80.2707,
-    imageUrl: "https://images.unsplash.com/photo-1541888946425-d0fbb186a5b2?w=600&auto=format&fit=crop&q=80",
-    reporter: "R. Karthik",
-    breakdown: {
-      severity: 100,
-      publicImpact: 98,
-      safetyRisk: 100,
-      affectedPeopleEstimate: 5000,
-      environmentalImpact: 70,
-      infrastructureDamage: 90,
-      urgency: "Immediate electrocution hazard — feeder shutdown needed"
-    },
-    recommendation: "Immediate substation feeder trip and emergency line-gang crew dispatch.",
-    aiConfidence: 99,
-    supportCount: 88,
-    escalationHistory: [
-      {
-        level: 2,
-        levelName: "Level 2: Senior Supervisor",
-        fromOfficer: "TANGEDCO Field Lineman",
-        toOfficer: "Executive Engineer (TANGEDCO South)",
-        reason: "SLA initial window expired (12h)",
-        timestamp: Date.now() - 8 * 3600 * 1000,
-      },
-      {
-        level: 3,
-        levelName: "Level 3: Municipal / Zonal Administrative Authority",
-        fromOfficer: "Executive Engineer (TANGEDCO South)",
-        toOfficer: "Dr. S. Meenakshi (Zonal Commissioner)",
-        reason: "Continued non-resolution of life-threatening electrical emergency",
-        timestamp: Date.now() - 2 * 3600 * 1000,
-      },
-    ],
-    activityLogs: [
-      {
-        id: "log-el-1",
-        action: "EMERGENCY COMPLAINT LOGGED",
-        actor: "R. Karthik (Citizen)",
-        timestamp: Date.now() - 20 * 3600 * 1000,
-        newStatus: "Submitted",
-        notes: "Reported live sparking cable near public bus shelter.",
-      },
-      {
-        id: "log-el-2",
-        action: "🚨 AUTOMATIC ESCALATION TO LEVEL 3 (ZONAL COMMISSIONER)",
-        actor: "CivicAI SLA Auto-Escalation Engine",
-        timestamp: Date.now() - 2 * 3600 * 1000,
-        oldStatus: "Escalated",
-        newStatus: "Escalated",
-        notes: "Statutory public safety breach escalated to Zonal Municipal Commissioner.",
-      },
-    ],
-  },
-  {
-    id: "CIV-2026-000186",
-    ticketId: "CIV-2026-000186",
-    title: "Massive Commercial Garbage Accumulation & Blocked Gutter",
-    category: "Garbage / Waste",
-    description: "Over 3 tons of uncollected organic and plastic market waste blocking sidewalk and surface rainwater drain.",
-    status: "Under Review",
-    priority: "MEDIUM",
-    priorityScore: 72,
-    department: "Sanitation Department",
-    date: "Aug 9, 2026",
-    timestamp: Date.now() - 10 * 3600 * 1000,
-    slaDeadline: Date.now() + 38 * 3600 * 1000, // 38 hours remaining of 48h SLA
-    slaBreached: false,
-    escalationLevel: 1,
-    assignedOfficer: "S. Murugan (Sanitation Inspector)",
-    assignedOfficerRole: "Junior Engineer / Field Inspector",
-    locationName: "Koyambedu Wholesale Market Gate 4",
-    lat: 13.0694,
-    lng: 80.1948,
-    imageUrl: "https://images.unsplash.com/photo-1530587191325-3db32d826c18?w=600&auto=format&fit=crop&q=80",
-    reporter: "Meera Krishnan",
-    breakdown: {
-      severity: 70,
-      publicImpact: 75,
-      safetyRisk: 68,
-      affectedPeopleEstimate: 1200,
-      environmentalImpact: 85,
-      infrastructureDamage: 45,
-      urgency: "Sanitation clearance required before rain forecast"
-    },
-    recommendation: "Deploy heavy hydraulic compactor truck and apply lime bleaching disinfectant.",
-    aiConfidence: 93,
-    supportCount: 15,
-    activityLogs: [
-      {
-        id: "log-gar-1",
-        action: "COMPLAINT ASSIGNED TO FIELD SANITATION UNIT",
-        actor: "CivicAI Auto-Routing",
-        timestamp: Date.now() - 10 * 3600 * 1000,
-        newStatus: "Under Review",
-        notes: "48-hour SLA active. Assigned to Inspector S. Murugan.",
-      },
-    ],
-  },
-  {
-    id: "CIV-2026-000187",
-    ticketId: "CIV-2026-000187",
-    title: "Stagnant Drainage Water Causing Dengue / Mosquito Breeding",
-    category: "Drainage / Water Stagnation",
-    description: "Clogged stormwater channel overflowing onto residential street corner. Stagnant foul black water for 5 days with intensive mosquito larvae.",
-    status: "In Progress",
-    priority: "HIGH",
-    priorityScore: 86,
-    department: "Drainage / Public Health Department",
-    date: "Aug 9, 2026",
-    timestamp: Date.now() - 8 * 3600 * 1000,
-    slaDeadline: Date.now() + 16 * 3600 * 1000, // 16 hours remaining
-    slaBreached: false,
-    escalationLevel: 1,
-    assignedOfficer: "Dr. K. Jayaraman (Public Health Officer)",
-    assignedOfficerRole: "Junior Engineer / Field Inspector",
-    locationName: "Anna Nagar West, 18th Cross St",
-    lat: 13.0850,
-    lng: 80.2100,
-    imageUrl: "https://images.unsplash.com/photo-1541888946425-d0fbb186a5b2?w=600&auto=format&fit=crop&q=80",
-    reporter: "V. Swaminathan",
-    breakdown: {
-      severity: 85,
-      publicImpact: 88,
-      safetyRisk: 86,
-      affectedPeopleEstimate: 3500,
-      environmentalImpact: 90,
-      infrastructureDamage: 60,
-      urgency: "Vector-borne disease outbreak prevention"
-    },
-    recommendation: "High-power suction desilting truck deployment and anti-larval chemical fogging.",
-    aiConfidence: 95,
-    supportCount: 31,
-    activityLogs: [
-      {
-        id: "log-dr-1",
-        action: "FIELD DESILTING TEAM DISPATCHED",
-        actor: "Dr. K. Jayaraman",
-        timestamp: Date.now() - 3 * 3600 * 1000,
-        newStatus: "In Progress",
-        notes: "Suction tanker en route to clearance site.",
-      },
-    ],
-  },
-  {
-    id: "CIV-2026-000188",
-    ticketId: "CIV-2026-000188",
-    title: "High-Pressure Water Main Burst & Flooded Roadway",
-    category: "Water Supply / Flooding",
-    description: "Major 600mm feeder pipeline ruptured. High-pressure treated water flooding arterial roadway with structural erosion underneath road bed.",
-    status: "Verification Pending",
-    priority: "CRITICAL",
-    priorityScore: 96,
-    department: "Water Supply & Sewerage Board (CMWSSB)",
-    date: "Aug 8, 2026",
-    timestamp: Date.now() - 22 * 3600 * 1000,
-    slaDeadline: Date.now() + 2 * 3600 * 1000,
-    slaBreached: false,
-    escalationLevel: 1,
-    assignedOfficer: "P. Sundar (Executive Engineer CMWSSB)",
-    assignedOfficerRole: "Junior Engineer / Field Inspector",
-    locationName: "Poonamallee High Road & EVR Periyar Salai",
-    lat: 13.0780,
-    lng: 80.2450,
-    imageUrl: "https://images.unsplash.com/photo-1541888946425-d0fbb186a5b2?w=600&auto=format&fit=crop&q=80",
-    reporter: "G. Venkatesh",
-    breakdown: {
-      severity: 96,
-      publicImpact: 98,
-      safetyRisk: 94,
-      affectedPeopleEstimate: 12000,
-      environmentalImpact: 60,
-      infrastructureDamage: 95,
-      urgency: "Treated drinking water loss and traffic disruption"
-    },
-    recommendation: "Replace damaged pipe sleeve and restore road foundation.",
-    aiConfidence: 98,
-    supportCount: 64,
-    actionProof: {
-      beforeImageUrl: "https://images.unsplash.com/photo-1541888946425-d0fbb186a5b2?w=600&auto=format&fit=crop&q=80",
-      afterImageUrl: "https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=600&auto=format&fit=crop&q=80",
-      remarks: "Welded reinforced MS pipe collar, backfilled with gravel aggregate and restored normal pressure supply.",
-      submittedAt: Date.now() - 1 * 3600 * 1000,
-      officerName: "P. Sundar (Executive Engineer CMWSSB)",
-      officerRole: "Junior Engineer / Field Inspector",
-      locationConfirmed: true,
-    },
-    citizenVerification: {
-      verified: false,
-      rejectionCount: 0,
-    },
-    activityLogs: [
-      {
-        id: "log-wm-1",
-        action: "OFFICER ACTION PROOF SUBMITTED",
-        actor: "P. Sundar (CMWSSB)",
-        timestamp: Date.now() - 1 * 3600 * 1000,
-        oldStatus: "In Progress",
-        newStatus: "Verification Pending",
-        notes: "Uploaded Before & After photo evidence. Awaiting citizen confirmation.",
-      },
-    ],
-  },
-  {
-    id: "CIV-2026-000189",
-    ticketId: "CIV-2026-000189",
-    title: "Unstable Retaining Wall & Monsoon Landslide Hazard",
-    category: "Public Infrastructure / Disaster Hazard",
-    description: "40-meter hill retaining wall cracked severely with earth subsidence threatening 18 residential houses below during active monsoon rains.",
-    status: "Escalated",
-    priority: "CRITICAL",
-    priorityScore: 98,
-    department: "Public Infrastructure & Buildings Dept",
-    date: "Aug 7, 2026",
-    timestamp: Date.now() - 50 * 3600 * 1000,
-    slaDeadline: Date.now() - 26 * 3600 * 1000,
-    slaBreached: true,
-    slaBreachedAt: Date.now() - 26 * 3600 * 1000,
-    escalationLevel: 5,
-    assignedOfficer: "District Collectorate & MLA Office",
-    assignedOfficerRole: "Member of Legislative Assembly / District Collector",
-    locationName: "St. Thomas Mount Ridge Road",
-    lat: 13.0034,
-    lng: 80.1931,
-    imageUrl: "https://images.unsplash.com/photo-1541888946425-d0fbb186a5b2?w=600&auto=format&fit=crop&q=80",
-    reporter: "T. Chandrasekhar",
-    breakdown: {
-      severity: 98,
-      publicImpact: 96,
-      safetyRisk: 100,
-      affectedPeopleEstimate: 450,
-      environmentalImpact: 92,
-      infrastructureDamage: 98,
-      urgency: "Immediate evacuation and structural micro-piling"
-    },
-    recommendation: "Emergency NDRF / SDRF barricading and soil-nailing shotcrete reinforcement.",
-    aiConfidence: 97,
-    supportCount: 112,
-    escalationHistory: [
-      {
-        level: 2,
-        levelName: "Level 2: Senior Supervisor",
-        toOfficer: "Rajesh Kumar (Senior Exec Engineer)",
-        reason: "Initial 12h SLA expired",
-        timestamp: Date.now() - 38 * 3600 * 1000,
-      },
-      {
-        level: 3,
-        levelName: "Level 3: Municipal Commissioner",
-        toOfficer: "Dr. S. Meenakshi (Zonal Commissioner)",
-        reason: "Budget sanctions required for emergency contractor",
-        timestamp: Date.now() - 26 * 3600 * 1000,
-      },
-      {
-        level: 4,
-        levelName: "Level 4: Ward Councillor",
-        toOfficer: "Hon. M. Selvam (Ward Councillor)",
-        reason: "Disaster management intervention requested",
-        timestamp: Date.now() - 14 * 3600 * 1000,
-      },
-      {
-        level: 5,
-        levelName: "Level 5: District Collector & MLA",
-        toOfficer: "District Collectorate & MLA Office",
-        reason: "🚨 Statutory emergency under Disaster Management Act",
-        timestamp: Date.now() - 2 * 3600 * 1000,
-      },
-    ],
-    activityLogs: [
-      {
-        id: "log-land-1",
-        action: "🚨 AUTOMATIC ESCALATION TO LEVEL 5 (DISTRICT COLLECTOR / MLA)",
-        actor: "CivicAI SLA Auto-Escalation Engine",
-        timestamp: Date.now() - 2 * 3600 * 1000,
-        oldStatus: "Escalated",
-        newStatus: "Escalated",
-        notes: "Escalated to District Collectorate due to landslide danger.",
-      },
-    ],
-  },
-];
+// In-memory store for civic issues (no pre-seeded fake complaints; Phase 4 will add persistent DB)
+let civicIssuesStore: any[] = [];
 
 // Helper: Initialize Gemini AI Client
 function getGeminiClient() {
@@ -1406,97 +1049,9 @@ Perform Computer Vision and NLP analysis to extract:
       }
     }
 
-    // Fallback rule-based AI engine (supports English and Tamil terms)
-    const textCorpus = `${title} ${description} ${category}`.toLowerCase();
-
-    let detectedIssue = "Pothole / Road Damage";
-    let confidence = 94;
-    let recommendedDept = "Roads & Municipal Engineering";
-    let priorityScore = 88;
-    let priorityLevel = "HIGH";
-    let severity = 85;
-    let publicImpact = 82;
-    let safetyRisk = 92;
-    let recommendation = "Immediate cold-mix asphalt patching recommended with traffic warning signs.";
-
-    if (
-      textCorpus.includes("water") ||
-      textCorpus.includes("leak") ||
-      textCorpus.includes("pipe") ||
-      textCorpus.includes("குடிநீர்") ||
-      textCorpus.includes("தண்ணீர்") ||
-      textCorpus.includes("கசிவு") ||
-      textCorpus.includes("குழாய்") ||
-      category === "water"
-    ) {
-      detectedIssue = "Water Main Breach (குடிநீர் குழாய் உடைப்பு)";
-      recommendedDept = "Water Supply & Sewerage Board";
-      priorityScore = 96;
-      priorityLevel = "CRITICAL";
-      severity = 94;
-      publicImpact = 92;
-      safetyRisk = 98;
-      recommendation = "Immediate valve closure and emergency crew dispatch required to prevent road foundation erosion.";
-    } else if (
-      textCorpus.includes("garbage") ||
-      textCorpus.includes("waste") ||
-      textCorpus.includes("trash") ||
-      textCorpus.includes("குப்பை") ||
-      textCorpus.includes("கழிவு") ||
-      textCorpus.includes("துர்நாற்றம்") ||
-      category === "garbage"
-    ) {
-      detectedIssue = "Garbage Accumulation (குப்பை தேக்கம்)";
-      recommendedDept = "Sanitation Department";
-      priorityScore = 68;
-      priorityLevel = "MEDIUM";
-      severity = 65;
-      publicImpact = 72;
-      safetyRisk = 60;
-      recommendation = "Route additional waste management vehicle within 24 hours to clear overflow.";
-    } else if (
-      textCorpus.includes("light") ||
-      textCorpus.includes("lamp") ||
-      textCorpus.includes("விளக்கு") ||
-      textCorpus.includes("மின்சாரம்") ||
-      category === "light"
-    ) {
-      detectedIssue = "Streetlight Outage (தெருவிளக்கு பழுது)";
-      recommendedDept = "Electrical Department";
-      priorityScore = 48;
-      priorityLevel = "LOW";
-      severity = 45;
-      publicImpact = 50;
-      safetyRisk = 48;
-      recommendation = "Schedule streetlight bulb and wiring inspection during routine maintenance cycle.";
-    } else if (
-      textCorpus.includes("சாலை") ||
-      textCorpus.includes("பள்ளம்") ||
-      textCorpus.includes("ரோடு")
-    ) {
-      detectedIssue = "Road Damage / Pothole (சாலை பள்ளங்கள்)";
-      recommendedDept = "Roads & Municipal Engineering";
-      priorityScore = 88;
-      priorityLevel = "HIGH";
-      severity = 85;
-      publicImpact = 82;
-      safetyRisk = 92;
-      recommendation = "Immediate cold-mix asphalt patching recommended with traffic warning signs.";
-    }
-
-    res.json({
-      success: true,
-      analysis: {
-        detectedIssue,
-        confidence,
-        recommendedDept,
-        priorityScore,
-        priorityLevel,
-        severity,
-        publicImpact,
-        safetyRisk,
-        recommendation,
-      },
+    return res.status(503).json({
+      success: false,
+      error: "AI analysis service is not configured or unavailable. Save your complaint locally without synthetic AI scoring.",
       isRealAI: false,
     });
   } catch (error: any) {
@@ -1567,15 +1122,15 @@ app.post("/api/issues", (req, res) => {
 // In-memory store for WhatsApp AI Chat Sessions
 const whatsappSessionsStore: Record<string, any> = {};
 
-// Official Government WhatsApp AI Gateway Number & Configuration
+// WhatsApp Gateway Configuration (not configured unless environment variables are provided)
 const OFFICIAL_WHATSAPP_CONFIG = {
-  botPhoneNumber: "+91 94440 42322",
-  botDisplayName: "Tamil Nadu Civic 24/7 AI Redressal Bot (தமிழ்நாடு மக்கள் குறைதீர்ப்பு)",
+  botPhoneNumber: process.env.WHATSAPP_PHONE_NUMBER || "",
+  botDisplayName: "Tamil Nadu Civic AI Redressal",
   stateEmblemUrl: "/tn_seal.svg",
-  verificationBadge: "VERIFIED_OFFICIAL_GOVERNMENT_PORTAL",
-  supportedLanguages: ["Tamil (தமிழ்)", "Tanglish (Tamil in English Script)", "English"],
-  webhookVerifyToken: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "civic_tn_webhook_token_2026",
-  status: "ONLINE_24_7",
+  verificationBadge: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN ? "CONFIGURED" : "NOT_CONFIGURED",
+  supportedLanguages: ["Tamil (தமிழ்)", "Tanglish", "English"],
+  webhookVerifyToken: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN || "",
+  status: process.env.WHATSAPP_WEBHOOK_VERIFY_TOKEN && process.env.WHATSAPP_PHONE_NUMBER ? "CONFIGURED" : "NOT_CONFIGURED",
 };
 
 // GET WhatsApp Gateway Official Configuration & Deep Link Templates
@@ -1593,112 +1148,9 @@ app.get("/api/whatsapp/config", (req, res) => {
 });
 
 // ==========================================
-// DEPARTMENT HEAD ROSTER & SECURE RBAC ENGINE
+// DEPARTMENT HEAD ROSTER (No hardcoded demo accounts or plaintext passwords)
 // ==========================================
-const DEPARTMENT_OFFICERS_ROSTER = [
-  {
-    id: "dept-roads",
-    name: "Er. Rajesh Kumar",
-    designation: "Chief Executive Engineer (Highways & Municipal Roads)",
-    department: "Roads & Municipal Engineering",
-    departmentTamil: "நெடுஞ்சாலை & நகராட்சி சாலை பராமரிப்பு துறை",
-    email: "roads.head@tn.gov.in",
-    password: "TnRoads@2026",
-    employeeId: "TN-GOV-HWY-1082",
-    role: "official" as const,
-    jurisdiction: "Road infrastructure, Potholes, Bituminous overlay, Pedestrian safety, Flyovers",
-    jurisdictionTamil: "சாலை பழுது, பள்ளங்கள், தார் சாலை சீரமைப்பு, மேம்பாலங்கள்",
-    badge: "Highways & Road Safety Authority",
-    color: "amber",
-    icon: "engineering",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "dept-water",
-    name: "Er. P. Sundar",
-    designation: "Superintending Engineer (Water Supply & Drainage)",
-    department: "Water Supply & Sewerage Board",
-    departmentTamil: "சென்னை பெருநகர குடிநீர் வழங்கல் & கழிவுநீரகற்று வாரியம்",
-    email: "water.head@tn.gov.in",
-    password: "TnWater@2026",
-    employeeId: "TN-GOV-WTR-2041",
-    role: "official" as const,
-    jurisdiction: "Potable drinking water, Pipeline bursts, Sewage overflow, Pumping stations, Desalination supply",
-    jurisdictionTamil: "குடிநீர் விநியோகம், குழாய் உடைப்பு, கழிவுநீர் அடைப்பு, கழிவுநீர் வெளியேற்றம்",
-    badge: "Metro Water & Drainage Directorate",
-    color: "cyan",
-    icon: "water_drop",
-    avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "dept-power",
-    name: "Er. R. Swaminathan",
-    designation: "Executive Engineer (TANGEDCO Distribution & Grid)",
-    department: "Electrical Department",
-    departmentTamil: "தமிழ்நாடு மின் உற்பத்தி மற்றும் பகிர்மானக் கழகம் (TANGEDCO)",
-    email: "tangedco.head@tn.gov.in",
-    password: "TnPower@2026",
-    employeeId: "TN-GOV-TNEB-3199",
-    role: "official" as const,
-    jurisdiction: "Street lighting, Transformer faults, Fallen live wires, High voltage line clearance, Grid outages",
-    jurisdictionTamil: "தெருவிளக்குகள், மின்மாற்றி பழுது, மின் கம்பி அறுந்து விழுதல், மின்தடை",
-    badge: "TANGEDCO Power Grid Directorate",
-    color: "yellow",
-    icon: "bolt",
-    avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "dept-sanitation",
-    name: "Dr. S. Meenakshi",
-    designation: "Zonal Health Officer (Public Sanitation & Waste Management)",
-    department: "Sanitation Department",
-    departmentTamil: "பொது சுகாதாரம் & திடக்கழிவு மேலாண்மைத் துறை",
-    email: "sanitation.head@tn.gov.in",
-    password: "TnSanitary@2026",
-    employeeId: "TN-GOV-SNT-4412",
-    role: "official" as const,
-    jurisdiction: "Municipal solid waste, Garbage clearance, Stormwater drain debris, Anti-mosquito fogging, Bio-safety",
-    jurisdictionTamil: "குப்பை மேலாண்மை, திடக்கழிவு அகற்றுதல், மழைநீர் வடிகால் தூய்மை, கொசு மருந்து",
-    badge: "Public Sanitation & Health Directorate",
-    color: "emerald",
-    icon: "cleaning_services",
-    avatarUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "dept-admin",
-    name: "Dr. K. Radhakrishnan IAS",
-    designation: "Principal Secretary to Government (State Civic Directorate / CM Cell)",
-    department: "All Departments",
-    departmentTamil: "மாநில தலைமை செயலகம் & முதலமைச்சர் தனிப்பிரிவு (CM Cell)",
-    email: "admin@tn.gov.in",
-    password: "TnAdmin@2026",
-    employeeId: "TN-GOV-IAS-0001",
-    role: "admin" as const,
-    jurisdiction: "Statewide cross-department oversight, Inter-agency coordination, Minister & Chief Minister level escalation",
-    jurisdictionTamil: "அனைத்து துறைகள் கண்காணிப்பு, அமைச்சர் & முதலமைச்சர் அளவிலான தீர்வு",
-    badge: "State Civic Directorate / Super Admin",
-    color: "blue",
-    icon: "shield_person",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-  },
-  {
-    id: "user-citizen",
-    name: "Michael Chen",
-    designation: "Registered Citizen Advocate",
-    department: "Citizen Services",
-    departmentTamil: "பொது குடிமக்கள் சேவை",
-    email: "citizen@tn.gov.in",
-    password: "Citizen@2026",
-    employeeId: "TN-CITIZEN-9876",
-    role: "citizen" as const,
-    jurisdiction: "Civic grievance reporting, Community impact verification, Resolution quality feedback",
-    jurisdictionTamil: "குடிமக்கள் புகார் பதிவு மற்றும் தீர்வு சரிபார்ப்பு",
-    badge: "Active Tamil Nadu Citizen",
-    color: "orange",
-    icon: "person",
-    avatarUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuBVpPwVPV6fl-R7ZdKSNTlJrhmXqkdhl7-na-GrzyzOY5_1FN_tX206sEf3_6FWgzOu-gg9mqSALJ0zQrqeGnQFpawDbXcuM3c4m3Bo3YM8QILc4eYUFpcIHlbLna1jVTj8zFdVYy7FbuMrdVL27x1MYDbX-loE1y_VYsCiQz2tq5HchLY2ZNt05TdfiVRXy9kiNoEXb6y2Og5vakUcCXIgvOgzj1Q93cvZP4S_WVT6aC_i6ZbheRy6",
-  },
-];
+const DEPARTMENT_OFFICERS_ROSTER: any[] = [];
 
 // Helper to enforce Department Authority Isolation
 function checkDepartmentAuthority(
@@ -2387,272 +1839,48 @@ app.post("/api/whatsapp/webhook", async (req, res) => {
   }
 });
 
-// POST Simulate Incoming WhatsApp Message from Real Mobile Phone
-app.post("/api/whatsapp/simulate-incoming", async (req, res) => {
-  try {
-    const { fromPhone = "+91 94440 12345", message = "எங்க தெருவுல 3 நாளா கரண்ட் இல்ல, ட்ரான்ஸ்பார்மர் வெடிச்சுடுச்சு", senderName = "Citizen Tester" } = req.body;
-    
-    // Call the internal chat endpoint
-    const ticketMatch = message.match(/CIV-2026-\d+/i);
-    const refTicketId = ticketMatch ? ticketMatch[0].toUpperCase() : undefined;
-
-    const chatResponse = await fetch(`http://127.0.0.1:${PORT}/api/whatsapp/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ticketId: refTicketId,
-        phone: fromPhone,
-        message,
-        history: [],
-      }),
-    });
-
-    const data = await chatResponse.json();
-    res.json({
-      success: true,
-      simulatedFrom: fromPhone,
-      senderName,
-      inputMessage: message,
-      aiRedressalResult: data,
-    });
-  } catch (err: any) {
-    res.status(500).json({ error: err.message || "Simulation failed" });
-  }
-});
-
-// GET Department Roster with Live Ticket Counts
-app.get("/api/departments/roster", (req, res) => {
-  const rosterWithCounts = DEPARTMENT_OFFICERS_ROSTER.map((officer) => {
-    const { password, ...safeOfficer } = officer;
-    const activeTickets = officer.department === "All Departments"
-      ? civicIssuesStore.filter((i) => i.status !== "Closed").length
-      : civicIssuesStore.filter(
-          (i) => i.department.toLowerCase() === officer.department.toLowerCase() && i.status !== "Closed"
-        ).length;
-
-    const criticalTickets = officer.department === "All Departments"
-      ? civicIssuesStore.filter((i) => i.priority === "CRITICAL" && i.status !== "Closed").length
-      : civicIssuesStore.filter(
-          (i) => i.department.toLowerCase() === officer.department.toLowerCase() && i.priority === "CRITICAL" && i.status !== "Closed"
-        ).length;
-
-    return {
-      ...safeOfficer,
-      activeTickets,
-      criticalTickets,
-    };
-  });
-
-  res.json({ success: true, roster: rosterWithCounts });
-});
-
-// POST Department Authentication with Password Verification
-app.post("/api/auth/department-login", (req, res) => {
-  const { email, password, department } = req.body;
-  if (!email || !password) {
-    return res.status(400).json({
-      success: false,
-      error: "மின்னஞ்சல் அல்லது அதிகாரி எண் மற்றும் கடவுச்சொல் தேவை / Email/Employee ID and Password are required.",
-    });
-  }
-
-  const trimmedEmail = email.trim().toLowerCase();
-  const officer = DEPARTMENT_OFFICERS_ROSTER.find(
-    (o) =>
-      o.email.toLowerCase() === trimmedEmail ||
-      o.employeeId.toLowerCase() === trimmedEmail
-  );
-
-  if (!officer) {
-    return res.status(401).json({
-      success: false,
-      error: "அதிகாரி கணக்கு கிடைக்கவில்லை / Department officer account not found for this email or Employee ID.",
-    });
-  }
-
-  if (officer.password !== password) {
-    return res.status(401).json({
-      success: false,
-      error: `தவறான கடவுச்சொல் / Invalid password for ${officer.name} (${officer.department}). Please enter the correct departmental password.`,
-    });
-  }
-
-  // Cross-check requested department if explicitly specified
-  if (department && department !== "All Departments" && officer.role !== "admin") {
-    if (officer.department.toLowerCase() !== department.toLowerCase()) {
-      return res.status(403).json({
-        success: false,
-        error: `அதிகார வரம்பு பிழை / Jurisdiction mismatch: The account belongs to '${officer.department}', but '${department}' portal was requested.`,
-      });
-    }
-  }
-
-  const { password: _, ...safeOfficer } = officer;
-  return res.json({
-    success: true,
-    user: {
-      ...safeOfficer,
-      isLoggedIn: true,
-      mobile: "+91 94440 12345",
-      district: "Chennai Corporation",
-    },
-    message: `வணக்கம் ${officer.name}! Authenticated successfully into ${officer.department} Higher Authority Portal.`,
+// Disabled: Simulated incoming WhatsApp messages removed in Phase 2
+app.post("/api/whatsapp/simulate-incoming", (_req, res) => {
+  res.status(410).json({
+    success: false,
+    error: "WhatsApp simulation has been disabled. Configure a real WhatsApp Business webhook.",
   });
 });
 
-// POST Citizen Authentication: Send SMS OTP to Mobile
-app.post("/api/auth/citizen/send-otp", (req, res) => {
-  const { mobile } = req.body;
-  const cleanMobile = String(mobile || "").replace(/[^0-9]/g, "");
-  if (cleanMobile.length < 10) {
-    return res.status(400).json({
-      success: false,
-      error: "செல்லுபடியாகும் 10-இலக்க அலைபேசி எண்ணை உள்ளிடவும் / Please enter a valid 10-digit mobile number.",
-    });
-  }
+// GET Department Roster (empty unless connected to a real directory)
+app.get("/api/departments/roster", (_req, res) => {
+  res.json({ success: true, roster: [], unavailable: true });
+});
 
-  const phoneLast10 = cleanMobile.slice(-10);
-  const demoOtp = "482910";
-
-  return res.json({
-    success: true,
-    message: `6-இலக்க OTP குறியீடு +91 ${phoneLast10} எண்ணிற்கு வெற்றிகரமாக அனுப்பப்பட்டது.`,
-    demoOtp,
-    mobile: phoneLast10,
+// POST Department Authentication (unavailable until real identity provider is configured)
+app.post("/api/auth/department-login", (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    error: "Authentication service not connected. Department login requires a verified identity provider.",
   });
 });
 
-// POST Citizen Authentication: Verify OTP & Login
-app.post("/api/auth/citizen/verify-otp", (req, res) => {
-  const { mobile, otp, citizenName } = req.body;
-  const cleanMobile = String(mobile || "").replace(/[^0-9]/g, "").slice(-10);
-  const cleanOtp = String(otp || "").trim();
-
-  if (!cleanMobile || cleanMobile.length !== 10) {
-    return res.status(400).json({
-      success: false,
-      error: "தவறான அலைபேசி எண் / Invalid mobile number.",
-    });
-  }
-
-  if (!cleanOtp || cleanOtp.length !== 6) {
-    return res.status(400).json({
-      success: false,
-      error: "6-இலக்க OTP குறியீட்டை உள்ளிடவும் / Please enter the 6-digit OTP code.",
-    });
-  }
-
-  const name = citizenName?.trim() || "மு. செந்தில்நாதன் (M. Senthilnathan)";
-  const user = {
-    name,
-    email: `citizen.${cleanMobile.slice(-4)}@tn.gov.in`,
-    mobile: `+91 ${cleanMobile}`,
-    avatarUrl:
-      "https://lh3.googleusercontent.com/aida-public/AB6AXuBVpPwVPV6fl-R7ZdKSNTlJrhmXqkdhl7-na-GrzyzOY5_1FN_tX206sEf3_6FWgzOu-gg9mqSALJ0zQrqeGnQFpawDbXcuM3c4m3Bo3YM8QILc4eYUFpcIHlbLna1jVTj8zFdVYy7FbuMrdVL27x1MYDbX-loE1y_VYsCiQz2tq5HchLY2ZNt05TdfiVRXy9kiNoEXb6y2Og5vakUcCXIgvOgzj1Q93cvZP4S_WVT6aC_i6ZbheRy6",
-    role: "citizen",
-    isLoggedIn: true,
-    department: "Citizen Services",
-    departmentTamil: "பொது குடிமக்கள் குறைதீர்ப்பு மையம்",
-    designation: "Verified Citizen (அங்கீகரிக்கப்பட்ட குடிமகன்)",
-    employeeId: `TN-CITIZEN-OTP-${cleanMobile.slice(-4)}`,
-    jurisdiction: "Tamil Nadu Civic Grievance Reporting & Tracking",
-    district: "Chennai Corporation",
-    address: "Anna Nagar 2nd Avenue, Ward 102",
-    pincode: "600040",
-    authMethod: "mobile_otp",
-    isAadhaarVerified: false,
-    bio: "Verified citizen active in reporting civic issues in Tamil Nadu.",
-  };
-
-  return res.json({
-    success: true,
-    message: `வணக்கம் ${user.name}! அலைபேசி எண் OTP வெற்றிகரமாக சரிபார்க்கப்பட்டு உள்நுழைந்தது.`,
-    user,
+// POST Citizen Authentication: Send SMS OTP (unavailable until real SMS gateway is configured)
+app.post("/api/auth/citizen/send-otp", (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    error: "OTP SMS service not connected. Configure a real SMS gateway before using mobile OTP login.",
   });
 });
 
-// POST Citizen Authentication: DigiLocker Aadhaar e-KYC Login
-app.post("/api/auth/citizen/digilocker-login", (req, res) => {
-  const { aadhaarNumber, citizenName, mobile, presetCitizenId } = req.body;
+// POST Citizen Authentication: Verify OTP (unavailable until real SMS gateway is configured)
+app.post("/api/auth/citizen/verify-otp", (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    error: "OTP verification service not connected.",
+  });
+});
 
-  // Authentic presets for Tamil Nadu citizens with pre-linked Aadhaar
-  const presets: Record<string, any> = {
-    anitha: {
-      name: "எஸ். அனிதா (S. Anitha)",
-      email: "anitha.digilocker@tn.gov.in",
-      mobile: "+91 94440 88990",
-      aadhaarMasked: "XXXX-XXXX-4892",
-      gender: "Female",
-      district: "Chennai Corporation",
-      address: "Plot 42, 5th Main Road, Anna Nagar, Ward 102, Chennai",
-      pincode: "600040",
-      avatarUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80",
-      digilockerDocId: "in.gov.uidai:aadhaar:4892",
-    },
-    karthik: {
-      name: "மு. கார்த்திகேயன் (M. Karthikeyan)",
-      email: "karthik.digilocker@tn.gov.in",
-      mobile: "+91 98401 22334",
-      aadhaarMasked: "XXXX-XXXX-3158",
-      gender: "Male",
-      district: "Madurai Corporation",
-      address: "18, West Masi Street, Madurai",
-      pincode: "625001",
-      avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80",
-      digilockerDocId: "in.gov.uidai:aadhaar:3158",
-    },
-    lakshmi: {
-      name: "ஆர். லட்சுமி பிரியா (R. Lakshmi Priya)",
-      email: "lakshmi.digilocker@tn.gov.in",
-      mobile: "+91 97890 55667",
-      aadhaarMasked: "XXXX-XXXX-9021",
-      gender: "Female",
-      district: "Coimbatore Corporation",
-      address: "74, Gandhipuram 4th Street, Coimbatore",
-      pincode: "641012",
-      avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-      digilockerDocId: "in.gov.uidai:aadhaar:9021",
-    },
-  };
-
-  const selectedPreset = presets[presetCitizenId || "anitha"] || presets.anitha;
-  const cleanAadhaar = aadhaarNumber ? String(aadhaarNumber).replace(/[^0-9]/g, "") : "";
-  const finalAadhaarMasked = cleanAadhaar.length >= 4 
-    ? `XXXX-XXXX-${cleanAadhaar.slice(-4)}` 
-    : selectedPreset.aadhaarMasked;
-  
-  const finalName = citizenName?.trim() || selectedPreset.name;
-  const finalMobile = mobile ? `+91 ${String(mobile).replace(/[^0-9]/g, "").slice(-10)}` : selectedPreset.mobile;
-
-  const user = {
-    name: finalName,
-    email: selectedPreset.email,
-    mobile: finalMobile,
-    avatarUrl: selectedPreset.avatarUrl,
-    role: "citizen",
-    isLoggedIn: true,
-    department: "Citizen Services (DigiLocker)",
-    departmentTamil: "டிஜிலாக்கர் - ஆதார் சான்றளிக்கப்பட்ட குடிமகன்",
-    designation: "Aadhaar e-KYC Verified Citizen (ஆதார் சரிபார்க்கப்பட்ட குடிமகன்)",
-    employeeId: `DL-UIDAI-TN-${finalAadhaarMasked.slice(-4)}`,
-    badge: "Aadhaar Verified Citizen",
-    jurisdiction: "Statewide citizen reporting with verified Aadhaar identity",
-    district: selectedPreset.district,
-    address: selectedPreset.address,
-    pincode: selectedPreset.pincode,
-    authMethod: "digilocker",
-    isAadhaarVerified: true,
-    aadhaarNumberMasked: finalAadhaarMasked,
-    digilockerDocId: selectedPreset.digilockerDocId,
-    gender: selectedPreset.gender,
-    verifiedAt: Date.now(),
-    bio: "DigiLocker & UIDAI ஆதார் அட்டை மூலம் அரசு சான்றளிக்கப்பட்ட குடிமகன் கணக்கு.",
-  };
-
-  return res.json({
-    success: true,
-    message: `வணக்கம் ${user.name}! DigiLocker ஆதார் அட்டை e-KYC சரிபார்ப்பு வெற்றிகரமாக முடிந்தது.`,
-    user,
+// POST Citizen Authentication: DigiLocker Aadhaar e-KYC Login (unavailable until authorized DigiLocker OAuth is configured)
+app.post("/api/auth/citizen/digilocker-login", (_req, res) => {
+  return res.status(503).json({
+    success: false,
+    error: "DigiLocker e-KYC service not connected. Official OAuth credentials are required.",
   });
 });
 
@@ -3258,8 +2486,8 @@ app.get("/api/department-performance", (req, res) => {
     const slaBreachedCount = deptIssues.filter((i) => i.slaBreached).length;
     const escalatedCount = deptIssues.filter((i) => i.escalationLevel > 0).length;
 
-    const resolutionRate = totalAssigned > 0 ? Math.round((resolvedCount / totalAssigned) * 100) : 100;
-    const slaComplianceRate = totalAssigned > 0 ? Math.round(((totalAssigned - slaBreachedCount) / totalAssigned) * 100) : 100;
+    const resolutionRate = totalAssigned > 0 ? Math.round((resolvedCount / totalAssigned) * 100) : 0;
+    const slaComplianceRate = totalAssigned > 0 ? Math.round(((totalAssigned - slaBreachedCount) / totalAssigned) * 100) : 0;
 
     return {
       departmentName: deptName,
@@ -3270,9 +2498,9 @@ app.get("/api/department-performance", (req, res) => {
       escalatedCount,
       resolutionRate,
       slaComplianceRate,
-      avgResolutionTimeHours: deptName.includes("Water") ? 28 : deptName.includes("Road") ? 36 : 18,
-      citizenSatisfactionScore: deptName.includes("Sanitation") ? 4.6 : 4.2,
-      reopenRate: deptName.includes("Water") ? 8 : 4,
+      avgResolutionTimeHours: null,
+      citizenSatisfactionScore: null,
+      reopenRate: null,
     };
   });
 
@@ -3532,142 +2760,14 @@ app.post("/api/admin/category-sla-configs/simulate", (req, res) => {
   }
 });
 
-// GET Officer Accountability & Redressal Performance Metrics
-app.get("/api/officers/accountability", (req, res) => {
-  processSlaBreaches();
-
-  const officers = [
-    {
-      officerId: "off-101",
-      name: "K. Vignesh",
-      role: "Junior Engineer / Field Inspector",
-      department: "Roads & Municipal Engineering",
-      ward: "Ward 112, Kodambakkam Zone",
-      assignedComplaints: 28,
-      resolvedComplaints: 24,
-      overdueComplaints: 2,
-      escalatedCount: 2,
-      slaComplianceRate: 91,
-      averageResolutionHours: 22,
-      satisfactionScore: 4.6,
-      status: "active",
-      ratingBadge: "Exemplary",
-    },
-    {
-      officerId: "off-102",
-      name: "Rajesh Kumar",
-      role: "Assistant Executive Engineer / Supervisor",
-      department: "Roads & Municipal Engineering",
-      ward: "Zone 10 (Central Chennai)",
-      assignedComplaints: 42,
-      resolvedComplaints: 38,
-      overdueComplaints: 1,
-      escalatedCount: 3,
-      slaComplianceRate: 94,
-      averageResolutionHours: 26,
-      satisfactionScore: 4.8,
-      status: "active",
-      ratingBadge: "Distinguished",
-    },
-    {
-      officerId: "off-103",
-      name: "P. Sundar",
-      role: "Junior Engineer / Field Inspector",
-      department: "Water Supply & Sewerage Board (CMWSSB)",
-      ward: "Area 8 (Anna Nagar & Kilpauk)",
-      assignedComplaints: 35,
-      resolvedComplaints: 30,
-      overdueComplaints: 3,
-      escalatedCount: 2,
-      slaComplianceRate: 88,
-      averageResolutionHours: 19,
-      satisfactionScore: 4.4,
-      status: "active",
-      ratingBadge: "Good Standing",
-    },
-    {
-      officerId: "off-104",
-      name: "S. Murugan",
-      role: "Sanitation Inspector",
-      department: "Sanitation Department",
-      ward: "Zone 5 (Royapuram)",
-      assignedComplaints: 52,
-      resolvedComplaints: 49,
-      overdueComplaints: 1,
-      escalatedCount: 2,
-      slaComplianceRate: 96,
-      averageResolutionHours: 14,
-      satisfactionScore: 4.9,
-      status: "active",
-      ratingBadge: "Exemplary",
-    },
-    {
-      officerId: "off-105",
-      name: "Dr. K. Jayaraman",
-      role: "Public Health Officer",
-      department: "Drainage / Public Health Department",
-      ward: "Zone 7 (Ambattur)",
-      assignedComplaints: 31,
-      resolvedComplaints: 26,
-      overdueComplaints: 2,
-      escalatedCount: 3,
-      slaComplianceRate: 87,
-      averageResolutionHours: 24,
-      satisfactionScore: 4.3,
-      status: "active",
-      ratingBadge: "Under Review",
-    },
-  ];
-
-  res.json({ success: true, officers });
+// GET Officer Accountability & Redressal Performance Metrics (empty until connected to real backend)
+app.get("/api/officers/accountability", (_req, res) => {
+  res.json({ success: true, officers: [], unavailable: true });
 });
 
-// DEMO API: Simulate SLA Breach & Auto Escalation on Issue #1
-app.post("/api/demo/simulate-breach", (req, res) => {
-  if (civicIssuesStore.length > 0) {
-    const target = civicIssuesStore[0];
-    const now = Date.now();
-    target.slaDeadline = now - 3600000; // Breached 1 hour ago
-    target.slaBreached = true;
-    target.slaBreachedAt = now - 3600000;
-    target.status = "Escalated";
-    const nextLevel = Math.min(7, (target.escalationLevel || 1) + 1);
-    target.escalationLevel = nextLevel;
-    const roleConfig = ESCALATION_ROLES_BACKEND.find((r) => r.level === nextLevel) || ESCALATION_ROLES_BACKEND[ESCALATION_ROLES_BACKEND.length - 1];
-
-    target.assignedOfficer = roleConfig.name;
-    target.assignedOfficerRole = roleConfig.role;
-
-    target.escalationHistory = [
-      {
-        level: target.escalationLevel,
-        levelName: roleConfig.title,
-        fromOfficer: target.assignedOfficer || "Level 1 Field Officer",
-        toOfficer: roleConfig.name,
-        authorityTitle: roleConfig.role,
-        reason: "🚨 Demo Trigger: Time-Bound SLA Deadline Breached (Simulated)",
-        timestamp: now,
-        breachDurationMs: 3600000,
-      },
-      ...(target.escalationHistory || []),
-    ];
-
-    target.activityLogs = [
-      {
-        id: `demo-log-${now}`,
-        action: `🚨 DEMO SIMULATED SLA BREACH & AUTO-ESCALATION TO LEVEL ${target.escalationLevel}`,
-        actor: "Demo Accountability Simulator",
-        timestamp: now,
-        newStatus: "Escalated",
-        notes: `Simulated SLA timeout breach. Auto-escalated to Level ${target.escalationLevel}: ${roleConfig.name}.`,
-      },
-      ...(target.activityLogs || []),
-    ];
-
-    return res.json({ success: true, message: "SLA Breach simulated", issue: target });
-  }
-
-  res.status(400).json({ error: "No issues available to simulate breach" });
+// Disabled: Demo SLA Breach simulation removed in Phase 2
+app.post("/api/demo/simulate-breach", (_req, res) => {
+  res.status(410).json({ error: "Demo SLA breach simulation is disabled." });
 });
 
 async function startServer() {

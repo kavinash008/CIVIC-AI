@@ -428,7 +428,7 @@ export const TamilNaduMapPicker: React.FC<TamilNaduMapPickerProps> = ({
 
         <div className={compact ? "w-full h-60" : "w-full h-72 sm:h-80"}>
           <GoogleMap
-            mapId="DEMO_MAP_ID"
+            mapId={import.meta.env.VITE_GOOGLE_MAPS_MAP_ID || undefined}
             internalUsageAttributionIds={["gmp_mcp_codeassist_v1_aistudio"]}
             defaultCenter={{ lat: pinLat, lng: pinLng }}
             defaultZoom={15}

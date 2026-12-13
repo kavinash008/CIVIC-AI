@@ -48,95 +48,35 @@ export function setQueuedReports(reports: QueuedReport[]): void {
   }
 }
 
-// Generate offline fallback analysis for instant offline previews
+// Create an honest local placeholder classification when AI backend is unavailable (no synthetic AI confidence)
 export function generateOfflineAnalysis(
-  title: string,
+  _title: string,
   category: string,
-  description: string
+  _description: string
 ): AIAnalysisResult {
-  const text = `${title} ${description} ${category}`.toLowerCase();
-
-  let detectedIssue = "Civic Infrastructure Defect (Offline Synthetic Analysis)";
-  let recommendedDept = "Roads & Municipal Engineering";
-  let priorityScore = 85;
-  let priorityLevel: PriorityLevel = "HIGH";
-  let severity = 80;
-  let publicImpact = 78;
-  let safetyRisk = 82;
-  let recommendation = "Offline local queue recorded. Field team will review upon synchronization.";
-
-  if (
-    text.includes("water") ||
-    text.includes("leak") ||
-    text.includes("pipe") ||
-    text.includes("குடிநீர்") ||
-    text.includes("தண்ணீர்") ||
-    category === "water"
-  ) {
-    detectedIssue = "Water Main Issue / Leakage (குடிநீர் கசிவு)";
-    recommendedDept = "Water Supply & Sewerage Board";
-    priorityScore = 94;
-    priorityLevel = "CRITICAL";
-    severity = 90;
-    publicImpact = 92;
-    safetyRisk = 96;
-    recommendation = "Immediate valve inspection and emergency repair queued for priority sync.";
-  } else if (
-    text.includes("garbage") ||
-    text.includes("waste") ||
-    text.includes("trash") ||
-    text.includes("குப்பை") ||
-    category === "garbage"
-  ) {
-    detectedIssue = "Garbage Overflow / Waste (குப்பை தேக்கம்)";
-    recommendedDept = "Sanitation Department";
-    priorityScore = 70;
-    priorityLevel = "MEDIUM";
-    severity = 68;
-    publicImpact = 74;
-    safetyRisk = 60;
-    recommendation = "Waste clearance truck will be scheduled upon upload.";
-  } else if (
-    text.includes("light") ||
-    text.includes("lamp") ||
-    text.includes("விளக்கு") ||
-    category === "light"
-  ) {
-    detectedIssue = "Street Light Outage (தெருவிளக்கு பழுது)";
-    recommendedDept = "Electrical Department";
-    priorityScore = 52;
-    priorityLevel = "LOW";
-    severity = 50;
-    publicImpact = 55;
-    safetyRisk = 50;
-    recommendation = "Electrical maintenance check queued for transmission.";
-  } else if (
-    text.includes("drain") ||
-    text.includes("sewage") ||
-    text.includes("கழிவுநீர்") ||
-    category === "vandalism"
-  ) {
-    detectedIssue = "Drainage Blockage / Overflow (சாக்கடை அடைப்பு)";
-    recommendedDept = "Public Health & Drainage";
-    priorityScore = 88;
-    priorityLevel = "HIGH";
-    severity = 85;
-    publicImpact = 88;
-    safetyRisk = 86;
-    recommendation = "Drainage de-silt crew alert prepared.";
-  }
+  const categoryLabelMap: Record<string, { label: string; dept: string }> = {
+    water: { label: "Water Supply / Leakage (Pending AI Verification)", dept: "Water Supply & Sewerage Board" },
+    garbage: { label: "Garbage / Sanitation (Pending AI Verification)", dept: "Sanitation Department" },
+    light: { label: "Street Light / Electrical (Pending AI Verification)", dept: "Electrical Department" },
+    vandalism: { label: "Drainage / Public Health (Pending AI Verification)", dept: "Public Health & Drainage" },
+    road: { label: "Road Damage (Pending AI Verification)", dept: "Roads & Municipal Engineering" },
+  };
+  const mapped = categoryLabelMap[category] || {
+    label: "Civic Complaint (Saved Locally — Pending AI Classification)",
+    dept: "Pending Classification",
+  };
 
   return {
-    detectedIssue,
-    confidence: 90,
-    recommendedDept,
-    priorityScore,
-    priorityLevel,
-    severity,
-    publicImpact,
-    safetyRisk,
-    recommendation,
-    suggestedSlaHours: priorityScore >= 90 ? 24 : priorityScore >= 70 ? 48 : 72,
+    detectedIssue: mapped.label,
+    confidence: 0,
+    recommendedDept: mapped.dept,
+    priorityScore: 0,
+    priorityLevel: "MEDIUM",
+    severity: 0,
+    publicImpact: 0,
+    safetyRisk: 0,
+    recommendation:
+      "Saved locally on device. Official government submission and AI severity analysis require a connected backend.",
   };
 }
 

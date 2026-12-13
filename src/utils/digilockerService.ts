@@ -57,59 +57,7 @@ export const DIGILOCKER_CONSENT_SCOPES: DigiLockerConsentScope[] = [
   },
 ];
 
-export const DIGILOCKER_CITIZEN_PRESETS: DigiLockerPresetCitizen[] = [
-  {
-    id: "anitha",
-    name: "S. Anitha",
-    nameTamil: "எஸ். அனிதா",
-    gender: "Female",
-    email: "anitha.digilocker@tn.gov.in",
-    mobile: "+91 94440 88990",
-    aadhaarMasked: "XXXX-XXXX-4892",
-    dob: "14/08/1992",
-    district: "Chennai Corporation",
-    districtTamil: "பெருநகர சென்னை மாநகராட்சி (மண்டலம் 8 - அண்ணா நகர்)",
-    address: "Plot 42, 5th Main Road, Anna Nagar, Ward 102, Chennai",
-    pincode: "600040",
-    avatarUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80",
-    digilockerDocId: "in.gov.uidai:aadhaar:4892",
-    issuer: "Unique Identification Authority of India (UIDAI)",
-  },
-  {
-    id: "karthik",
-    name: "M. Karthikeyan",
-    nameTamil: "மு. கார்த்திகேயன்",
-    gender: "Male",
-    email: "karthik.digilocker@tn.gov.in",
-    mobile: "+91 98401 22334",
-    aadhaarMasked: "XXXX-XXXX-3158",
-    dob: "02/11/1988",
-    district: "Madurai Corporation",
-    districtTamil: "மதுரை மாநகராட்சி (மண்டலம் 3 - மேற்கு மாசி வீதி)",
-    address: "18, West Masi Street, Madurai",
-    pincode: "625001",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80",
-    digilockerDocId: "in.gov.uidai:aadhaar:3158",
-    issuer: "Unique Identification Authority of India (UIDAI)",
-  },
-  {
-    id: "lakshmi",
-    name: "R. Lakshmi Priya",
-    nameTamil: "ஆர். லட்சுமி பிரியா",
-    gender: "Female",
-    email: "lakshmi.digilocker@tn.gov.in",
-    mobile: "+91 97890 55667",
-    aadhaarMasked: "XXXX-XXXX-9021",
-    dob: "25/03/1995",
-    district: "Coimbatore Corporation",
-    districtTamil: "கோயம்புத்தூர் மாநகராட்சி (மத்திய மண்டலம் - காந்திபுரம்)",
-    address: "74, Gandhipuram 4th Street, Coimbatore",
-    pincode: "641012",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-    digilockerDocId: "in.gov.uidai:aadhaar:9021",
-    issuer: "Unique Identification Authority of India (UIDAI)",
-  },
-];
+export const DIGILOCKER_CITIZEN_PRESETS: DigiLockerPresetCitizen[] = [];
 
 export interface DigiLockerHelpTopic {
   id: string;
@@ -191,40 +139,10 @@ export async function authenticateWithDigiLocker(
       success: true,
       user: data.user,
     };
-  } catch (err: any) {
-    // Fallback client-side simulated response if network issues occur
-    const preset = DIGILOCKER_CITIZEN_PRESETS.find((p) => p.id === presetId) || DIGILOCKER_CITIZEN_PRESETS[0];
-    const maskedAadhaar = customAadhaar && customAadhaar.length >= 4 
-      ? `XXXX-XXXX-${customAadhaar.slice(-4)}` 
-      : preset.aadhaarMasked;
-
-    const fallbackUser: UserProfile = {
-      name: `${preset.nameTamil} (${preset.name})`,
-      email: preset.email,
-      mobile: preset.mobile,
-      avatarUrl: preset.avatarUrl,
-      role: "citizen",
-      isLoggedIn: true,
-      department: "Citizen Services (DigiLocker)",
-      departmentTamil: "டிஜிலாக்கர் - ஆதார் சான்றளிக்கப்பட்ட குடிமகன்",
-      designation: "Aadhaar e-KYC Verified Citizen",
-      employeeId: `DL-UIDAI-TN-${maskedAadhaar.slice(-4)}`,
-      jurisdiction: preset.districtTamil,
-      district: preset.district,
-      address: preset.address,
-      pincode: preset.pincode,
-      authMethod: "digilocker",
-      isAadhaarVerified: true,
-      aadhaarNumberMasked: maskedAadhaar,
-      digilockerDocId: preset.digilockerDocId,
-      gender: preset.gender,
-      verifiedAt: Date.now(),
-      bio: "அங்கீகரிக்கப்பட்ட தமிழ்நாடு குடிமகன் (DigiLocker Verified Citizen).",
-    };
-
+  } catch {
     return {
-      success: true,
-      user: fallbackUser,
+      success: false,
+      error: "Authentication service not connected. DigiLocker OAuth is unavailable.",
     };
   }
 }
@@ -234,7 +152,7 @@ export async function authenticateWithDigiLocker(
  */
 export async function sendMobileOtp(
   mobileNumber: string
-): Promise<{ success: boolean; demoOtp?: string; message?: string; error?: string }> {
+): Promise<{ success: boolean; message?: string; error?: string }> {
   try {
     const cleanMobile = mobileNumber.replace(/[^0-9]/g, "").slice(-10);
     const response = await fetch("/api/auth/citizen/send-otp", {
@@ -247,20 +165,18 @@ export async function sendMobileOtp(
     if (!response.ok || !data.success) {
       return {
         success: false,
-        error: data.error || "OTP அனுப்புவதில் பிழை / Failed to send OTP",
+        error: data.error || "OTP SMS service not connected.",
       };
     }
 
     return {
       success: true,
-      demoOtp: data.demoOtp || "482910",
       message: data.message,
     };
-  } catch (err: any) {
+  } catch {
     return {
-      success: true,
-      demoOtp: "482910",
-      message: `OTP குறியீடு 482910 +91 ${mobileNumber} எண்ணிற்கு அனுப்பப்பட்டது (டெமோ).`,
+      success: false,
+      error: "Authentication service not connected. SMS OTP gateway is unavailable.",
     };
   }
 }
@@ -289,7 +205,7 @@ export async function verifyMobileOtpAndLogin(
     if (!response.ok || !data.success) {
       return {
         success: false,
-        error: data.error || "தவறான OTP குறியீடு / Invalid OTP code",
+        error: data.error || "OTP verification failed or service not connected.",
       };
     }
 
@@ -297,32 +213,10 @@ export async function verifyMobileOtpAndLogin(
       success: true,
       user: data.user,
     };
-  } catch (err: any) {
-    const cleanMobile = mobileNumber.replace(/[^0-9]/g, "").slice(-10);
-    const fallbackUser: UserProfile = {
-      name: citizenName || "மு. செந்தில்நாதன் (M. Senthilnathan)",
-      email: `citizen.${cleanMobile.slice(-4)}@tn.gov.in`,
-      mobile: `+91 ${cleanMobile}`,
-      avatarUrl:
-        "https://lh3.googleusercontent.com/aida-public/AB6AXuBVpPwVPV6fl-R7ZdKSNTlJrhmXqkdhl7-na-GrzyzOY5_1FN_tX206sEf3_6FWgzOu-gg9mqSALJ0zQrqeGnQFpawDbXcuM3c4m3Bo3YM8QILc4eYUFpcIHlbLna1jVTj8zFdVYy7FbuMrdVL27x1MYDbX-loE1y_VYsCiQz2tq5HchLY2ZNt05TdfiVRXy9kiNoEXb6y2Og5vakUcCXIgvOgzj1Q93cvZP4S_WVT6aC_i6ZbheRy6",
-      role: "citizen",
-      isLoggedIn: true,
-      department: "Citizen Services",
-      departmentTamil: "பொது குடிமக்கள் குறைதீர்ப்பு மையம்",
-      designation: "Verified Citizen (அங்கீகரிக்கப்பட்ட குடிமகன்)",
-      employeeId: `TN-CITIZEN-OTP-${cleanMobile.slice(-4)}`,
-      jurisdiction: "Tamil Nadu Civic Grievance Reporting & Tracking",
-      district: "Chennai Corporation",
-      address: "Anna Nagar 2nd Avenue, Ward 102",
-      pincode: "600040",
-      authMethod: "mobile_otp",
-      isAadhaarVerified: false,
-      bio: "அலைபேசி எண் மூலம் சரிபார்க்கப்பட்ட குடிமகன் (Mobile Verified Citizen).",
-    };
-
+  } catch {
     return {
-      success: true,
-      user: fallbackUser,
+      success: false,
+      error: "Authentication service not connected. Unable to verify OTP.",
     };
   }
 }

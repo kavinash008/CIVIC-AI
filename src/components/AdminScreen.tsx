@@ -5,6 +5,7 @@ import { ActionProofModal } from "./ActionProofModal";
 import { ComplaintTrackingModal } from "./ComplaintTrackingModal";
 import { DynamicSLAEscalationPanel } from "./DynamicSLAEscalationPanel";
 import { DEFAULT_ESCALATION_LEVELS, ESCALATION_ROLES } from "../utils/slaEngine";
+import { isAuthorizedCommandCenterUser, resolveSafeAdminRole } from "../utils/adminAuthGuard";
 
 interface AdminScreenProps {
   issues: CivicIssue[];
@@ -43,17 +44,11 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
     issueDepartment: string;
     currentOfficer: string;
     currentDept: string;
-    requiredHeadName: string;
-    requiredHeadEmail: string;
-    requiredHeadDesignation: string;
-    requiredHeadRole: "official" | "admin";
-    requiredHeadAvatar: string;
-    requiredHeadEmployeeId: string;
-    requiredHeadDeptTamil: string;
+    directoryStatusMessage: string;
   } | null>(null);
 
-  const activeRole = user?.role || "admin";
-  const activeUserDept = user?.department || "All Departments";
+  const activeRole = resolveSafeAdminRole(user);
+  const activeUserDept = user?.department || "Unassigned Department";
 
   // Automatically default filterDept to user's assigned department if they are an official
   useEffect(() => {
@@ -62,69 +57,8 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
     }
   }, [user?.department, user?.role]);
 
-  const getDepartmentHeadInfo = (dept: string) => {
-    const norm = (dept || "").toLowerCase();
-    if (norm.includes("road")) {
-      return {
-        name: "Er. Rajesh Kumar",
-        designation: "Chief Executive Engineer (Highways & Municipal Roads)",
-        email: "roads.head@tn.gov.in",
-        department: "Roads & Municipal Engineering",
-        departmentTamil: "நெடுஞ்சாலை & நகராட்சி சாலை பராமரிப்பு துறை",
-        avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80",
-        employeeId: "TN-GOV-HWY-1082",
-        role: "official" as const,
-      };
-    }
-    if (norm.includes("water")) {
-      return {
-        name: "Er. P. Sundar",
-        designation: "Superintending Engineer (Water Supply & Drainage)",
-        email: "water.head@tn.gov.in",
-        department: "Water Supply & Sewerage Board",
-        departmentTamil: "சென்னை பெருநகர குடிநீர் வழங்கல் & கழிவுநீரகற்று வாரியம் (CMWSSB)",
-        avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80",
-        employeeId: "TN-GOV-WTR-2041",
-        role: "official" as const,
-      };
-    }
-    if (norm.includes("elect") || norm.includes("power") || norm.includes("tangedco")) {
-      return {
-        name: "Er. R. Swaminathan",
-        designation: "Executive Engineer (TANGEDCO Distribution & Grid)",
-        email: "tangedco.head@tn.gov.in",
-        department: "Electrical Department",
-        departmentTamil: "தமிழ்நாடு மின் உற்பத்தி மற்றும் பகிர்மானக் கழகம் (TANGEDCO)",
-        avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=200&auto=format&fit=crop&q=80",
-        employeeId: "TN-GOV-TNEB-3199",
-        role: "official" as const,
-      };
-    }
-    if (norm.includes("sanit")) {
-      return {
-        name: "Dr. S. Meenakshi",
-        designation: "Zonal Health Officer (Public Sanitation & Waste Management)",
-        email: "sanitation.head@tn.gov.in",
-        department: "Sanitation Department",
-        departmentTamil: "பொது சுகாதாரம் & திடக்கழிவு மேலாண்மைத் துறை",
-        avatarUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&auto=format&fit=crop&q=80",
-        employeeId: "TN-GOV-SNT-4412",
-        role: "official" as const,
-      };
-    }
-    return {
-      name: "Dr. K. Radhakrishnan IAS",
-      designation: "Principal Secretary to Government (State Civic Directorate / CM Cell)",
-      email: "admin@tn.gov.in",
-      department: "All Departments",
-      departmentTamil: "மாநில தலைமை செயலகம் & முதலமைச்சர் தனிப்பிரிவு (CM Cell)",
-      avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80",
-      employeeId: "TN-GOV-IAS-0001",
-      role: "admin" as const,
-    };
-  };
-
   const isAuthorizedForIssue = (targetDept: string) => {
+    if (!isAuthorizedCommandCenterUser(user)) return false;
     if (activeRole === "admin") return true;
     if (!activeUserDept || activeUserDept === "All Departments") return true;
     const normUser = activeUserDept.trim().toLowerCase();
@@ -133,21 +67,15 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   };
 
   const handleRestrictedAction = (issue: CivicIssue, actionName: string) => {
-    const headInfo = getDepartmentHeadInfo(issue.department);
     setBlockedJurisdictionNotice({
       actionName,
       ticketId: issue.ticketId || issue.id,
       issueTitle: issue.title,
       issueDepartment: issue.department,
-      currentOfficer: user?.name || "Department Officer",
+      currentOfficer: user?.name || "Authenticated Officer",
       currentDept: activeUserDept,
-      requiredHeadName: headInfo.name,
-      requiredHeadEmail: headInfo.email,
-      requiredHeadDesignation: headInfo.designation,
-      requiredHeadRole: headInfo.role,
-      requiredHeadAvatar: headInfo.avatarUrl,
-      requiredHeadEmployeeId: headInfo.employeeId,
-      requiredHeadDeptTamil: headInfo.departmentTamil,
+      directoryStatusMessage:
+        "Verified department-head directory is not connected to an official government identity provider.",
     });
   };
 
@@ -473,6 +401,22 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 
     return matchesSearch && matchesDept && matchesPriority && matchesStatus;
   });
+
+  if (!isAuthorizedCommandCenterUser(user)) {
+    return (
+      <div className="flex-1 flex items-center justify-center p-6 text-white">
+        <div className="max-w-md w-full rounded-2xl border border-amber-500/30 bg-slate-900/90 p-6 text-center space-y-3">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+            <span className="material-symbols-outlined text-2xl">lock</span>
+          </div>
+          <h2 className="text-base font-bold">Command Center Access Restricted</h2>
+          <p className="text-xs text-white/70 leading-relaxed">
+            Authenticated official or administrator credentials are required to view this screen. Backend RBAC is enforced independently on all /api/v1/* endpoints.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 max-w-[1440px] mx-auto w-full p-3 sm:p-6 pb-36 sm:pb-28 md:pb-14 flex flex-col gap-6 relative z-10 text-white">
@@ -850,7 +794,7 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
         </div>
 
         {/* SLA Breached */}
-        <div className="glass-card rounded-2xl p-4 border border-red-500/40 bg-red-500/10 flex flex-col justify-between h-28 relative overflow-hidden animate-pulse">
+        <div className="glass-card rounded-2xl p-4 border border-red-500/40 bg-red-500/10 flex flex-col justify-between h-28 relative overflow-hidden">
           <p className="text-[9px] font-extrabold text-red-400 uppercase tracking-widest">
             🚨 SLA Breached
           </p>
@@ -1999,56 +1943,23 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
                   (Road Safety authority cannot action Water or Electrical complaints).
                 </p>
                 <p className="text-white/60 text-[10px]">
-                  Only the designated Higher Authority of <strong>'{blockedJurisdictionNotice.issueDepartment}'</strong> ({blockedJurisdictionNotice.requiredHeadName}) or the State Super Admin has statutory authority to {blockedJurisdictionNotice.actionName.toLowerCase()}.
+                  Only an authorized official assigned to <strong>'{blockedJurisdictionNotice.issueDepartment}'</strong> or an administrator can {blockedJurisdictionNotice.actionName.toLowerCase()}.
                 </p>
               </div>
 
-              {/* Designated Authority Card */}
-              <div className="bg-slate-900/90 border border-blue-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <img
-                    src={blockedJurisdictionNotice.requiredHeadAvatar}
-                    alt={blockedJurisdictionNotice.requiredHeadName}
-                    className="w-11 h-11 rounded-xl object-cover border border-white/20 shrink-0 shadow"
-                  />
-                  <div>
-                    <div className="text-[10px] text-blue-400 font-bold uppercase">
-                      Designated Higher Authority:
-                    </div>
-                    <div className="text-xs font-black text-white">
-                      {blockedJurisdictionNotice.requiredHeadName}
-                    </div>
-                    <div className="text-[10px] text-white/60">
-                      {blockedJurisdictionNotice.requiredHeadDesignation}
-                    </div>
+              {/* Department Directory Availability Notice */}
+              <div className="bg-slate-900/90 border border-white/15 rounded-2xl p-3.5 flex items-start gap-3">
+                <span className="material-symbols-outlined text-amber-400 text-xl shrink-0 mt-0.5">
+                  info
+                </span>
+                <div>
+                  <div className="text-[10px] text-amber-300 font-bold uppercase">
+                    Department Head Directory Unavailable
+                  </div>
+                  <div className="text-[11px] text-white/70 mt-0.5">
+                    {blockedJurisdictionNotice.directoryStatusMessage}
                   </div>
                 </div>
-
-                {onUpdateUser && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onUpdateUser({
-                        name: blockedJurisdictionNotice.requiredHeadName,
-                        email: blockedJurisdictionNotice.requiredHeadEmail,
-                        mobile: "+91 94440 12345",
-                        avatarUrl: blockedJurisdictionNotice.requiredHeadAvatar,
-                        role: blockedJurisdictionNotice.requiredHeadRole,
-                        isLoggedIn: true,
-                        department: blockedJurisdictionNotice.issueDepartment,
-                        departmentTamil: blockedJurisdictionNotice.requiredHeadDeptTamil,
-                        designation: blockedJurisdictionNotice.requiredHeadDesignation,
-                        employeeId: blockedJurisdictionNotice.requiredHeadEmployeeId,
-                        district: "Chennai Corporation",
-                      });
-                      setFilterDept(blockedJurisdictionNotice.issueDepartment);
-                      setBlockedJurisdictionNotice(null);
-                    }}
-                    className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black text-[10px] uppercase px-3 py-2 rounded-xl transition-all shadow-md cursor-pointer shrink-0"
-                  >
-                    Switch Persona (Demo)
-                  </button>
-                )}
               </div>
             </div>
 
